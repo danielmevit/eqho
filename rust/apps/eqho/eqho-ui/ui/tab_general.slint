@@ -3,6 +3,98 @@ import { Theme } from "@app-theme/theme.slint";
 import { Button, ButtonKind, Dropdown, ProgressLine, Slider, TabList, Toggle, CompactRow } from "@damt-ui/kit.slint";
 import { LanguageOption, QualityOption } from "types.slint";
 import { FlagDropdown, QualityDropdown, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
+import { Icons, PhIcon, HoverTooltip } from "icons.slint";
+
+// Compact subtle link for "Using <Model>" below Quality that jumps to the Models tab.
+component ModelCaptionLink inherits Rectangle {
+    in property <string> text;
+    in property <bool> is-error: false;
+    callback clicked();
+
+    min-width: txt.preferred-width;
+    min-height: txt.preferred-height + 2px;
+    horizontal-stretch: 0;
+    background: transparent;
+    accessible-role: button;
+    accessible-enabled: !root.is-error;
+    accessible-label: root.is-error ? root.text : (root.text + " — open Models tab");
+    accessible-action-default => { if (!root.is-error) { root.clicked(); } }
+
+    txt := Text {
+        text: root.text;
+        font-size: Theme.font-size-xs;
+        color: root.is-error ? Theme.error : (touch.has-hover ? Theme.accent-text : Theme.text-muted);
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    if !root.is-error && touch.has-hover : Rectangle {
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Theme.accent-text;
+    }
+
+    touch := TouchArea {
+        enabled: !root.is-error;
+        mouse-cursor: !root.is-error ? pointer : default;
+        changed has-hover => {
+            if (!root.is-error) {
+                if (self.has-hover) {
+                    HoverTooltip.text = "View in Models tab";
+                    HoverTooltip.anchor-x = root.absolute-position.x;
+                    HoverTooltip.anchor-y = root.absolute-position.y;
+                    HoverTooltip.anchor-w = root.width;
+                    HoverTooltip.anchor-h = root.height;
+                    HoverTooltip.visible = true;
+                } else if (HoverTooltip.text == "View in Models tab") {
+                    HoverTooltip.visible = false;
+                }
+            }
+        }
+        clicked => {
+            if (!root.is-error) {
+                HoverTooltip.visible = false;
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Inline Phosphor info icon badge with a rich hover tooltip explaining Custom Vocabulary.
+component InfoHoverBadge inherits Rectangle {
+    in property <string> tooltip;
+
+    width: 18px * Theme.scale;
+    height: 18px * Theme.scale;
+    border-radius: 9px * Theme.scale;
+    background: touch.has-hover ? Theme.surface-hover : transparent;
+    horizontal-stretch: 0;
+    accessible-role: text;
+    accessible-label: root.tooltip;
+
+    PhIcon {
+        glyph: Icons.info;
+        size: 13px;
+        icon-color: touch.has-hover ? Theme.accent-text : Theme.text-muted;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: help;
+        changed has-hover => {
+            if (self.has-hover && root.tooltip != "") {
+                HoverTooltip.text = root.tooltip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.tooltip) {
+                HoverTooltip.visible = false;
+            }
+        }
+    }
+}
 
 export component GeneralTab inherits Rectangle {
     in property <length> window-height: 560px;
@@ -42,6 +134,7 @@ export component GeneralTab inherits Rectangle {
     callback language-selected(int);
     callback quality-selected(int);
     callback cancel-quality-download();
+    callback open-models-tab();
     callback initial-prompt-changed(string);
     callback format-cleanup-toggled(bool);
     callback sound-feedback-toggled(bool);
@@ -281,12 +374,11 @@ export component GeneralTab inherits Rectangle {
                         }
                         if !root.quality-downloading && root.quality-detail != "" : HorizontalLayout {
                             padding-left: 78px * Theme.scale + Theme.space-10;
-                            Text {
-                                horizontal-stretch: 1;
+                            alignment: start;
+                            ModelCaptionLink {
                                 text: root.quality-detail;
-                                font-size: Theme.font-size-xs;
-                                color: root.quality-has-error ? Theme.error : Theme.text-muted;
-                                wrap: word-wrap;
+                                is-error: root.quality-has-error;
+                                clicked => { root.open-models-tab(); }
                             }
                         }
                     }
@@ -296,15 +388,40 @@ export component GeneralTab inherits Rectangle {
                         color: Theme.warning;
                         wrap: word-wrap;
                     }
-                    StackedSettingRow {
-                        label: "Custom Vocabulary";
-                        help: "Names and special words Eqho should know";
-                        ThemedTextEdit {
-                            height: 64px;
-                            text <=> root.initial-prompt;
-                            placeholder-text: "e.g. Eqho, Kubernetes, PostgreSQL, Daniel Mevit…";
-                            font-size: Theme.font-size-sm;
-                            edited(s) => { root.initial-prompt-changed(s); }
+                    VerticalLayout {
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 5px;
+                            alignment: start;
+                            Text {
+                                text: "Custom Vocabulary";
+                                font-size: Theme.font-size-base;
+                                font-weight: 500;
+                                color: Theme.text;
+                                vertical-alignment: center;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                InfoHoverBadge {
+                                    tooltip: "Comma-separated terms, acronyms, or names — biases speech recognition toward these exact spellings";
+                                }
+                            }
+                        }
+                        Text {
+                            text: "Spellings and technical words Eqho should recognize";
+                            font-size: Theme.font-size-help;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                        VerticalLayout {
+                            padding-top: 2px;
+                            ThemedTextEdit {
+                                height: 64px;
+                                text <=> root.initial-prompt;
+                                placeholder-text: "e.g. Eqho, Kubernetes, PostgreSQL, TypeScript, Figma…";
+                                font-size: Theme.font-size-sm;
+                                edited(s) => { root.initial-prompt-changed(s); }
+                            }
                         }
                     }
                 }
@@ -528,12 +645,11 @@ export component GeneralTab inherits Rectangle {
                     }
                     if !root.quality-downloading && root.quality-detail != "" : HorizontalLayout {
                         padding-left: 78px * Theme.scale + Theme.space-10;
-                        Text {
-                            horizontal-stretch: 1;
+                        alignment: start;
+                        ModelCaptionLink {
                             text: root.quality-detail;
-                            font-size: Theme.font-size-xs;
-                            color: root.quality-has-error ? Theme.error : Theme.text-muted;
-                            wrap: word-wrap;
+                            is-error: root.quality-has-error;
+                            clicked => { root.open-models-tab(); }
                         }
                     }
                 }
@@ -543,15 +659,40 @@ export component GeneralTab inherits Rectangle {
                     color: Theme.warning;
                     wrap: word-wrap;
                 }
-                StackedSettingRow {
-                    label: "Custom Vocabulary";
-                    help: "Names and special words Eqho should know";
-                    ThemedTextEdit {
-                        height: 64px;
-                        text <=> root.initial-prompt;
-                        placeholder-text: "e.g. Eqho, Kubernetes, PostgreSQL, Daniel Mevit…";
-                        font-size: Theme.font-size-sm;
-                        edited(s) => { root.initial-prompt-changed(s); }
+                VerticalLayout {
+                    spacing: 4px;
+                    HorizontalLayout {
+                        spacing: 5px;
+                        alignment: start;
+                        Text {
+                            text: "Custom Vocabulary";
+                            font-size: Theme.font-size-base;
+                            font-weight: 500;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            InfoHoverBadge {
+                                tooltip: "Comma-separated terms, acronyms, or names — biases speech recognition toward these exact spellings";
+                            }
+                        }
+                    }
+                    Text {
+                        text: "Spellings and technical words Eqho should recognize";
+                        font-size: Theme.font-size-help;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    VerticalLayout {
+                        padding-top: 2px;
+                        ThemedTextEdit {
+                            height: 64px;
+                            text <=> root.initial-prompt;
+                            placeholder-text: "e.g. Eqho, Kubernetes, PostgreSQL, TypeScript, Figma…";
+                            font-size: Theme.font-size-sm;
+                            edited(s) => { root.initial-prompt-changed(s); }
+                        }
                     }
                 }
             }

@@ -158,6 +158,67 @@ component PresetButton inherits Rectangle {
     }
 }
 
+// Clean action button with Phosphor icon for Overlay commands (Save Preset / Reset to Default),
+// visually distinct from selectable PresetButton choice tiles.
+component PresetActionButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> text;
+    in property <bool> accented: false;
+    callback clicked();
+
+    min-width: act-lay.preferred-width;
+    min-height: 28px * Theme.scale;
+    max-height: self.min-height;
+    horizontal-stretch: 0;
+    border-radius: 7px * Theme.scale;
+    border-width: 0px;
+    background: root.accented
+        ? (touch.pressed ? Theme.accent-selected
+            : touch.has-hover ? Theme.accent-muted
+            : (Theme.dark ? #3B82F61A : #2563EB12))
+        : (touch.pressed ? Theme.button-outline-pressed
+            : touch.has-hover ? Theme.surface-hover
+            : transparent);
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    act-lay := HorizontalLayout {
+        padding-left: 10px * Theme.scale;
+        padding-right: 11px * Theme.scale;
+        spacing: 6px * Theme.scale;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+            PhIcon {
+                glyph: root.glyph;
+                size: 13px;
+                icon-color: root.accented
+                    ? Theme.accent-text
+                    : (touch.has-hover ? Theme.text : Theme.text-muted);
+            }
+        }
+
+        Text {
+            text: root.text;
+            font-size: Theme.font-size-sm;
+            font-weight: root.accented ? 600 : 500;
+            color: root.accented
+                ? Theme.accent-text
+                : (touch.has-hover ? Theme.text : Theme.text-muted);
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
 // Understated clickable inline text link for About footer attributions.
 component SubtleLink inherits Rectangle {
     in property <string> text;
@@ -710,24 +771,26 @@ export component SettingsModal inherits Rectangle {
                                         clicked => { root.overlay-apply-preset("compact"); }
                                     }
                                 }
+                                PresetButton {
+                                    text: root.overlay-has-custom-preset ? "My Preset" : "My Preset (not saved yet)";
+                                    active: root.overlay-active-preset == "custom";
+                                    enabled: root.overlay-has-custom-preset;
+                                    clicked => { root.overlay-apply-preset("custom"); }
+                                }
+                                Rectangle { height: 1px; background: Theme.border-subtle; }
                                 HorizontalLayout {
                                     spacing: Theme.space-8;
-                                    PresetButton {
-                                        text: "My Preset";
-                                        active: root.overlay-active-preset == "custom";
-                                        enabled: root.overlay-has-custom-preset;
-                                        clicked => { root.overlay-apply-preset("custom"); }
-                                    }
-                                    Button {
-                                        horizontal-stretch: 1;
-                                        text: "Save Preset";
-                                        kind: ButtonKind.outline;
+                                    alignment: space-between;
+                                    PresetActionButton {
+                                        glyph: Icons.floppy-disk;
+                                        text: "Save as My Preset";
+                                        accented: true;
                                         clicked => { root.overlay-save-custom-preset(); }
                                     }
-                                    Button {
-                                        horizontal-stretch: 1;
+                                    PresetActionButton {
+                                        glyph: Icons.reset;
                                         text: "Reset to Default";
-                                        kind: ButtonKind.outline;
+                                        accented: false;
                                         clicked => { root.overlay-reset-defaults(); }
                                     }
                                 }

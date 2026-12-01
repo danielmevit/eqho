@@ -33,60 +33,128 @@ pub const QUALITY_TIERS_EN: [(&str, &str, &str); 4] = [
     ("distil-large-v3", "Best", "Highest English accuracy · best on GPU"),
 ];
 
-/// Ordered 4-tier plain-English Quality mapping for all other languages (`!= "en"`).
-pub const QUALITY_TIERS_MULTI: [(&str, &str, &str); 4] = [
-    ("base-q5", "Fast", "Ultra-light · runs fast on any CPU"),
-    ("small-q5", "Balanced", "Balanced speed & accuracy on CPU or GPU"),
-    ("large-v3-turbo-q5", "High", "Strong multilingual accuracy · compact GPU"),
-    ("large-v3-turbo", "Best", "Highest multilingual accuracy · best on GPU"),
+/// Ordered 4-tier plain-English Quality mapping for Multilingual (`!= "en"`) on GPU PCs/engines,
+/// matching all 4 Multilingual GPU models 1-to-1.
+pub const QUALITY_TIERS_MULTI_GPU: [(&str, &str, &str); 4] = [
+    ("large-v3-turbo-q5", "Fast", "Compact & fast · ideal for 4 GB+ GPUs"),
+    ("medium", "Balanced", "Classic full-precision multilingual"),
+    ("large-v3-turbo", "High", "Near-top accuracy & speed · best for 6 GB+ GPUs"),
+    ("large-v3", "Best", "Maximum multilingual accuracy · 8 GB+ GPUs"),
 ];
 
-/// Return the 4-tier quality table matching `lang`.
+/// Ordered 3-tier plain-English Quality mapping for Multilingual (`!= "en"`) on CPU-only PCs/engines.
+pub const QUALITY_TIERS_MULTI_CPU: [(&str, &str, &str); 3] = [
+    ("base-q5", "Fast", "Ultra-light 60 MB · runs on any older CPU"),
+    ("small-q5", "Balanced", "Best CPU speed & accuracy · quantized multilingual"),
+    ("small", "High", "Full-precision multilingual for strong CPUs"),
+];
+
+/// Backward-compatible alias for Multilingual GPU tiers.
+pub const QUALITY_TIERS_MULTI: [(&str, &str, &str); 4] = QUALITY_TIERS_MULTI_GPU;
+
+/// Determine whether the active inference engine + hardware uses GPU (`true`) or CPU (`false`).
+#[must_use]
+pub fn effective_uses_gpu(engine_backend: &str, specs: HardwareSpecs) -> bool {
+    match engine_backend.trim().to_ascii_lowercase().as_str() {
+        "cpu" => false,
+        "vulkan" | "gpu" | "metal" => true,
+        _ => specs.gpu_vram_mb > 0,
+    }
+}
+
+/// Return the hardware-aware Quality tier slice matching `lang` and GPU/CPU hardware.
+#[must_use]
+pub fn quality_tiers_for_language_and_hardware(
+    lang: &str,
+    use_gpu: bool,
+) -> &'static [(&'static str, &'static str, &'static str)] {
+    if lang.eq_ignore_ascii_case("en") {
+        &QUALITY_TIERS_EN
+    } else if use_gpu {
+        &QUALITY_TIERS_MULTI_GPU
+    } else {
+        &QUALITY_TIERS_MULTI_CPU
+    }
+}
+
+/// Return the 4-tier quality table matching `lang` (GPU default).
 #[must_use]
 pub fn quality_tiers_for_language(lang: &str) -> &'static [(&'static str, &'static str, &'static str); 4] {
     if lang.eq_ignore_ascii_case("en") {
         &QUALITY_TIERS_EN
     } else {
-        &QUALITY_TIERS_MULTI
+        &QUALITY_TIERS_MULTI_GPU
     }
 }
 
-/// Resolve the Whisper model key for Quality dropdown index `tier_idx` (`0..=3`) under `lang`.
+/// Resolve the Whisper model key for Quality dropdown index `tier_idx` under `lang` & GPU/CPU mode.
 #[must_use]
-pub fn quality_tier_model_key(lang: &str, tier_idx: i32) -> &'static str {
-    let tiers = quality_tiers_for_language(lang);
-    let idx = tier_idx.clamp(0, 3) as usize;
+pub fn quality_tier_model_key_for_hardware(lang: &str, tier_idx: i32, use_gpu: bool) -> &'static str {
+    let tiers = quality_tiers_for_language_and_hardware(lang, use_gpu);
+    let max_idx = tiers.len().saturating_sub(1);
+    let idx = (tier_idx.max(0) as usize).min(max_idx);
     tiers[idx].0
 }
 
-/// Map any active Whisper `model_key` to its corresponding `0..=3` Quality index under `lang`.
+/// Resolve the Whisper model key for Quality dropdown index `tier_idx` (`0..=3`) under `lang` (GPU default).
 #[must_use]
-pub fn quality_tier_index_for_model(lang: &str, model_key: &str) -> i32 {
-    let tiers = quality_tiers_for_language(lang);
+pub fn quality_tier_model_key(lang: &str, tier_idx: i32) -> &'static str {
+    quality_tier_model_key_for_hardware(lang, tier_idx, true)
+}
+
+/// Map any active Whisper `model_key` to its corresponding Quality index under `lang` & GPU/CPU mode.
+#[must_use]
+pub fn quality_tier_index_for_model_and_hardware(
+    lang: &str,
+    model_key: &str,
+    use_gpu: bool,
+) -> i32 {
+    let tiers = quality_tiers_for_language_and_hardware(lang, use_gpu);
     if let Some(pos) = tiers.iter().position(|(k, _, _)| *k == model_key) {
         return pos as i32;
     }
-    // Graceful fallback if the user picked a cross-category model or `tiny` in the Models tab.
-    match model_key {
-        "tiny" | "base-q5" | "small.en-q5" => 0,
-        "small-q5" | "distil-small.en" => 1,
-        "large-v3-turbo-q5" | "distil-medium.en" => 2,
-        "large-v3-turbo" | "distil-large-v3" => 3,
+    let max_idx = tiers.len().saturating_sub(1) as i32;
+    let fallback = match model_key {
+        "tiny" | "base" | "base-q5" | "small.en-q5" => 0,
+        "small-q5" | "distil-small.en" | "medium" => 1,
+        "small" | "large-v3-turbo-q5" | "distil-medium.en" | "large-v3-turbo" => 2,
+        "large-v3" | "distil-large-v3" => 3,
         _ => 1,
+    };
+    fallback.min(max_idx)
+}
+
+/// Map any active Whisper `model_key` to its corresponding `0..=3` Quality index under `lang` (GPU default).
+#[must_use]
+pub fn quality_tier_index_for_model(lang: &str, model_key: &str) -> i32 {
+    quality_tier_index_for_model_and_hardware(lang, model_key, true)
+}
+
+/// Return the General Quality tier label (`"Fast"`, `"Balanced"`, `"High"`, `"Best"`) linked to
+/// `model_key` for the user's current hardware mode, or `""` for models outside that tier set.
+#[must_use]
+pub fn model_quality_tier_for_hardware(model_key: &str, use_gpu: bool) -> &'static str {
+    match model_key {
+        "small.en-q5" => "Fast",
+        "distil-small.en" => "Balanced",
+        "distil-medium.en" => "High",
+        "distil-large-v3" => "Best",
+        "large-v3-turbo-q5" if use_gpu => "Fast",
+        "medium" if use_gpu => "Balanced",
+        "large-v3-turbo" if use_gpu => "High",
+        "large-v3" if use_gpu => "Best",
+        "base-q5" if !use_gpu => "Fast",
+        "small-q5" if !use_gpu => "Balanced",
+        "small" if !use_gpu => "High",
+        _ => "",
     }
 }
 
 /// Return the General Quality tier label (`"Fast"`, `"Balanced"`, `"High"`, `"Best"`) linked to
-/// `model_key`, or `""` for extra/specialty models outside the 4-tier Quality selector.
+/// `model_key` (GPU default).
 #[must_use]
 pub fn model_quality_tier(model_key: &str) -> &'static str {
-    match model_key {
-        "small.en-q5" | "base-q5" => "Fast",
-        "distil-small.en" | "small-q5" => "Balanced",
-        "distil-medium.en" | "large-v3-turbo-q5" => "High",
-        "distil-large-v3" | "large-v3-turbo" => "Best",
-        _ => "",
-    }
+    model_quality_tier_for_hardware(model_key, true)
 }
 
 /// Classify a speech model into GPU-first (`true`) vs CPU-friendly (`false`) along with a plain
@@ -123,10 +191,10 @@ pub struct QualityPickerState {
 }
 
 /// Build the General tab Quality dropdown items, selection index, and compact model caption
-/// synchronized with the current language, active model, cached files, and download state.
+/// synchronized with the current language, hardware/engine mode, active model, cached files, and download state.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
-pub fn build_quality_picker_state(
+pub fn build_quality_picker_state_for_engine(
     lang: &str,
     selected_key: &str,
     cached_keys: &[&str],
@@ -136,24 +204,34 @@ pub fn build_quality_picker_state(
     download_detail: &str,
     error_key: Option<&str>,
     specs: HardwareSpecs,
+    engine_backend: &str,
 ) -> QualityPickerState {
-    let tiers = quality_tiers_for_language(lang);
-    let recommended = if lang.eq_ignore_ascii_case("en") {
-        recommend_english_model_for_specs(specs).unwrap_or("small.en-q5")
+    let use_gpu = effective_uses_gpu(engine_backend, specs);
+    let tiers = quality_tiers_for_language_and_hardware(lang, use_gpu);
+    let eff_specs = if use_gpu {
+        specs
     } else {
-        recommend_multilingual_model_for_specs(specs)
+        HardwareSpecs {
+            gpu_vram_mb: 0,
+            ..specs
+        }
+    };
+    let recommended = if lang.eq_ignore_ascii_case("en") {
+        recommend_english_model_for_specs(eff_specs).unwrap_or("small.en-q5")
+    } else {
+        recommend_multilingual_model_for_specs(eff_specs)
     };
 
     let options: Vec<QualityOption> = tiers
         .iter()
         .map(|&(key, tier_name, _)| {
-            let size = model_info(key)
-                .map(|m| model_size_label(m.size_mb))
-                .unwrap_or_default();
+            let is_cached = cached_keys.contains(&key);
+            let is_downloading = downloading_key == Some(key) && !is_cached;
             QualityOption {
-                label: format!("{tier_name} · {size}").into(),
+                label: tier_name.into(),
                 is_recommended: key == recommended,
-                is_cached: cached_keys.contains(&key),
+                is_cached,
+                is_downloading,
             }
         })
         .collect();
@@ -170,7 +248,7 @@ pub fn build_quality_picker_state(
     } else if let Some((pos, ek)) = active_tier_error {
         (pos as i32, ek)
     } else {
-        let idx = quality_tier_index_for_model(lang, selected_key);
+        let idx = quality_tier_index_for_model_and_hardware(lang, selected_key, use_gpu);
         (idx, tiers[idx as usize].0)
     };
 
@@ -215,7 +293,71 @@ pub fn build_quality_picker_state(
     }
 }
 
-/// Sync the General tab Quality dropdown & inline download status on `DashboardWindow`.
+/// Build the General tab Quality dropdown items (using Auto engine backend).
+#[allow(clippy::too_many_arguments)]
+#[must_use]
+pub fn build_quality_picker_state(
+    lang: &str,
+    selected_key: &str,
+    cached_keys: &[&str],
+    downloading_key: Option<&str>,
+    loading_key: Option<&str>,
+    download_progress: f32,
+    download_detail: &str,
+    error_key: Option<&str>,
+    specs: HardwareSpecs,
+) -> QualityPickerState {
+    build_quality_picker_state_for_engine(
+        lang,
+        selected_key,
+        cached_keys,
+        downloading_key,
+        loading_key,
+        download_progress,
+        download_detail,
+        error_key,
+        specs,
+        "auto",
+    )
+}
+
+/// Sync the General tab Quality dropdown & inline download status on `DashboardWindow`
+/// for an explicit engine backend (`"auto"`, `"vulkan"`, or `"cpu"`).
+#[allow(clippy::too_many_arguments)]
+pub fn sync_quality_picker_to_window_for_engine(
+    window: &DashboardWindow,
+    lang: &str,
+    selected_key: &str,
+    cached_keys: &[&str],
+    downloading_key: Option<&str>,
+    loading_key: Option<&str>,
+    download_progress: f32,
+    download_detail: &str,
+    error_key: Option<&str>,
+    specs: HardwareSpecs,
+    engine_backend: &str,
+) {
+    let q = build_quality_picker_state_for_engine(
+        lang,
+        selected_key,
+        cached_keys,
+        downloading_key,
+        loading_key,
+        download_progress,
+        download_detail,
+        error_key,
+        specs,
+        engine_backend,
+    );
+    window.set_quality_options(ModelRc::new(VecModel::from(q.options)));
+    window.set_quality_index(q.current_index);
+    window.set_quality_detail(q.detail_text.into());
+    window.set_quality_downloading(q.is_downloading);
+    window.set_quality_download_progress(q.download_progress);
+    window.set_quality_has_error(q.has_error);
+}
+
+/// Sync the General tab Quality dropdown & inline download status on `DashboardWindow` (Auto engine).
 #[allow(clippy::too_many_arguments)]
 pub fn sync_quality_picker_to_window(
     window: &DashboardWindow,
@@ -229,7 +371,8 @@ pub fn sync_quality_picker_to_window(
     error_key: Option<&str>,
     specs: HardwareSpecs,
 ) {
-    let q = build_quality_picker_state(
+    sync_quality_picker_to_window_for_engine(
+        window,
         lang,
         selected_key,
         cached_keys,
@@ -239,13 +382,8 @@ pub fn sync_quality_picker_to_window(
         download_detail,
         error_key,
         specs,
+        "auto",
     );
-    window.set_quality_options(ModelRc::new(VecModel::from(q.options)));
-    window.set_quality_index(q.current_index);
-    window.set_quality_detail(q.detail_text.into());
-    window.set_quality_downloading(q.is_downloading);
-    window.set_quality_download_progress(q.download_progress);
-    window.set_quality_has_error(q.has_error);
 }
 
 /// Extract the short display name from a model's full label (e.g. `"Distil Large v3"`).
@@ -363,7 +501,7 @@ pub fn build_model_cards_for_specs(
             } else {
                 "Multilingual"
             };
-            let quality_tier = model_quality_tier(m.key);
+            let quality_tier = model_quality_tier_for_hardware(m.key, specs.gpu_vram_mb > 0);
             let (is_gpu_model, hardware_tooltip) = model_hardware_meta(m.key);
             let detail = if m.quantized {
                 let q_tag = if is_gpu_model { "Q5 quantized" } else { "Q5 CPU-fast" };
@@ -433,8 +571,17 @@ pub fn build_model_cards(
 
 /// Split model cards into `(english_optimized, multilingual)`, ordering GPU models first and CPU
 /// models second (with linked Quality-tier models first inside each hardware group).
+///
+/// Legacy unquantized `base` (290 MB) and `tiny` (150 MB) are superseded by `base-q5` (60 MB) and
+/// `small-q5` (190 MB), so they are omitted from the Models grid unless already cached or active.
 pub fn split_model_cards(cards: Vec<ModelCardItem>) -> (Vec<ModelCardItem>, Vec<ModelCardItem>) {
-    let (mut en, mut ml): (Vec<_>, Vec<_>) = cards.into_iter().partition(|c| c.is_english_only);
+    let (mut en, mut ml): (Vec<_>, Vec<_>) = cards
+        .into_iter()
+        .filter(|c| {
+            let legacy_cpu = matches!(c.key.as_str(), "base" | "tiny");
+            !legacy_cpu || c.is_cached || c.is_selected || c.is_downloading
+        })
+        .partition(|c| c.is_english_only);
     en.sort_by_key(|c| (!c.is_gpu_model, c.quality_tier.is_empty()));
     ml.sort_by_key(|c| (!c.is_gpu_model, c.quality_tier.is_empty()));
     (en, ml)
@@ -1392,12 +1539,26 @@ mod tests {
             cpu_fast_simd: true,
             available_ram_mb: Some(32 * 1024),
         };
+        let cpu_only = HardwareSpecs {
+            gpu_vram_mb: 0,
+            cpu_threads: 8,
+            cpu_fast_simd: true,
+            available_ram_mb: Some(16 * 1024),
+        };
         assert_eq!(quality_tier_model_key("en", 0), "small.en-q5");
         assert_eq!(quality_tier_model_key("en", 3), "distil-large-v3");
-        assert_eq!(quality_tier_model_key("bg", 0), "base-q5");
-        assert_eq!(quality_tier_model_key("bg", 3), "large-v3-turbo");
+        // Multilingual GPU maps all 4 GPU models cleanly: Fast -> Turbo Q5, Balanced -> Medium, High -> Turbo, Best -> Large v3
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 0, true), "large-v3-turbo-q5");
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 1, true), "medium");
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 2, true), "large-v3-turbo");
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 3, true), "large-v3");
+        // Multilingual CPU maps 3 CPU models cleanly: Fast -> Base Q5, Balanced -> Small Q5, High -> Small
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 0, false), "base-q5");
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 1, false), "small-q5");
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 2, false), "small");
         assert_eq!(model_quality_tier("distil-large-v3"), "Best");
-        assert_eq!(model_quality_tier("small-q5"), "Balanced");
+        assert_eq!(model_quality_tier("large-v3-turbo"), "High");
+        assert_eq!(model_quality_tier_for_hardware("small-q5", false), "Balanced");
         assert_eq!(model_quality_tier("tiny"), "");
 
         let en_state = build_quality_picker_state(
@@ -1413,18 +1574,36 @@ mod tests {
         );
         assert_eq!(en_state.current_index, 3);
         assert!(!en_state.is_downloading);
+        assert_eq!(en_state.options[3].label.as_str(), "Best");
         assert!(en_state.options[3].is_recommended);
         assert!(en_state.options[3].is_cached);
-        assert!(!en_state.options[3].label.contains("Recommended"));
+        assert!(!en_state.options[3].is_downloading);
         assert!(en_state.options[0].is_cached);
         assert!(!en_state.options[2].is_cached);
         assert_eq!(en_state.detail_text, "Using Distil Large v3");
 
-        // Active download highlights the tier being downloaded and exposes progress.
+        // Multilingual on CPU exposes 3 CPU tiers cleanly.
+        let cpu_multi = build_quality_picker_state_for_engine(
+            "es",
+            "small-q5",
+            &["small-q5"],
+            None,
+            None,
+            0.0,
+            "",
+            None,
+            cpu_only,
+            "auto",
+        );
+        assert_eq!(cpu_multi.options.len(), 3);
+        assert_eq!(cpu_multi.current_index, 1);
+        assert!(cpu_multi.options[1].is_recommended);
+
+        // Active download highlights the tier being downloaded and sets `is_downloading` on that option.
         let dl_state = build_quality_picker_state(
             "es",
-            "base-q5",
-            &["base-q5"],
+            "large-v3-turbo",
+            &["large-v3-turbo"],
             Some("large-v3-turbo-q5"),
             None,
             0.45,
@@ -1432,8 +1611,10 @@ mod tests {
             None,
             gpu_high,
         );
-        assert_eq!(dl_state.current_index, 2);
+        assert_eq!(dl_state.current_index, 0);
         assert!(dl_state.is_downloading);
+        assert!(dl_state.options[0].is_downloading);
+        assert!(!dl_state.options[2].is_downloading);
         assert!((dl_state.download_progress - 0.45).abs() < 1e-6);
         assert!(dl_state.detail_text.contains("Downloading 45%"));
     }

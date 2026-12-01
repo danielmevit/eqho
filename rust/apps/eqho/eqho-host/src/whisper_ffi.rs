@@ -645,6 +645,7 @@ impl WhisperEngine {
         full_params.single_segment = false;
         full_params.suppress_blank = true;
         full_params.suppress_nst = true;
+        full_params.no_speech_thold = 0.55;
         if beam_size > 1 {
             full_params.beam_search.beam_size = beam_size.min(i32::MAX as u32) as c_int;
         } else {

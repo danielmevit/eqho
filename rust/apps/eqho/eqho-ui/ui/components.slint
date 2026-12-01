@@ -1451,8 +1451,79 @@ export component FlagDropdown inherits Rectangle {
     }
 }
 
-// Compact Quality tier dropdown showing the Phosphor `seal-check` icon inside the trigger & menu
-// for the PC-recommended tier (with smart hover tooltip) and a subtle check icon for cached tiers.
+// Compact animated downloading arrow matching Models tab's gliding download animation.
+component QualityDownloadGlyph inherits Rectangle {
+    in property <bool> is-downloading: false;
+    in property <bool> accented: false;
+
+    property <float> dl-t: root.is-downloading
+        ? Math.mod(Math.mod(animation-tick() / 1ms, 1200) / 1200.0 + 0.45, 1.0)
+        : 0.45;
+    property <length> arrow-dy: (-4.5 + root.dl-t * 8.5) * 1px;
+    property <float> arrow-alpha: root.dl-t < 0.18
+        ? (root.dl-t / 0.18)
+        : root.dl-t > 0.78
+            ? ((1.0 - root.dl-t) / 0.22)
+            : 1.0;
+
+    width: 15px * Theme.scale;
+    height: 15px * Theme.scale;
+
+    if root.is-downloading : Rectangle {
+        x: (parent.width - 13px) / 2;
+        y: (parent.height - 13px) / 2;
+        width: 13px;
+        height: 13px;
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: 13px;
+            height: 10px;
+            clip: true;
+
+            Path {
+                x: 0px;
+                y: root.arrow-dy;
+                width: 13px;
+                height: 13px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                commands: "M 8 2.5 L 8 10.5 M 4.7 7.3 L 8 10.6 L 11.3 7.3";
+                stroke: Theme.accent-text;
+                stroke-width: 1.6px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+                fill: transparent;
+                opacity: root.arrow-alpha;
+            }
+        }
+
+        Path {
+            x: 0px;
+            y: 0px;
+            width: 13px;
+            height: 13px;
+            viewbox-width: 16;
+            viewbox-height: 16;
+            commands: "M 2.5 10.8 L 2.5 13 C 2.5 13.7 3.1 14.3 3.8 14.3 L 12.2 14.3 C 12.9 14.3 13.5 13.7 13.5 13 L 13.5 10.8";
+            stroke: Theme.accent-text;
+            stroke-width: 1.6px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            fill: transparent;
+        }
+    }
+
+    if !root.is-downloading : PhIcon {
+        glyph: Icons.download;
+        size: 13px;
+        icon-color: root.accented ? Theme.accent-text : (Theme.dark ? #7E7E8C : #8E95A2);
+    }
+}
+
+// Compact Quality tier dropdown showing the Phosphor `seal-check` icon for the PC-recommended tier
+// and a download icon ONLY when a tier is not yet downloaded (animating while downloading, disappearing once ready).
 export component QualityDropdown inherits Rectangle {
     in property <[QualityOption]> model: [];
     in-out property <int> current-index: 0;
@@ -1583,13 +1654,38 @@ export component QualityDropdown inherits Rectangle {
             }
 
             if root.current-index >= 0 && root.current-index < root.model.length
-                && root.model[root.current-index].is_cached : VerticalLayout {
+                && (!root.model[root.current-index].is_cached || root.model[root.current-index].is_downloading) : VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 0;
-                PhIcon {
-                    glyph: Icons.check;
-                    size: 13px;
-                    icon-color: Theme.text-muted;
+                trigger-dl := Rectangle {
+                    width: 16px * Theme.scale;
+                    height: 16px * Theme.scale;
+                    QualityDownloadGlyph {
+                        is-downloading: root.model[root.current-index].is_downloading;
+                        accented: root.model[root.current-index].is_downloading;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                HoverTooltip.text = root.model[root.current-index].is_downloading
+                                    ? "Downloading model…"
+                                    : "Downloads automatically when selected";
+                                HoverTooltip.anchor-x = trigger-dl.absolute-position.x;
+                                HoverTooltip.anchor-y = trigger-dl.absolute-position.y;
+                                HoverTooltip.anchor-w = trigger-dl.width;
+                                HoverTooltip.anchor-h = trigger-dl.height;
+                                HoverTooltip.visible = true;
+                            } else if (HoverTooltip.text == "Downloading model…" || HoverTooltip.text == "Downloads automatically when selected") {
+                                HoverTooltip.visible = false;
+                            }
+                        }
+                        clicked => {
+                            HoverTooltip.visible = false;
+                            focus.focus();
+                            root.open-popup();
+                        }
+                    }
                 }
             }
         }
@@ -1692,13 +1788,12 @@ export component QualityDropdown inherits Rectangle {
                                 }
                             }
 
-                            if item.is_cached : VerticalLayout {
+                            if !item.is_cached || item.is_downloading : VerticalLayout {
                                 alignment: center;
                                 horizontal-stretch: 0;
-                                PhIcon {
-                                    glyph: Icons.check;
-                                    size: 13px;
-                                    icon-color: i == root.current-index ? Theme.accent-text : Theme.text-muted;
+                                QualityDownloadGlyph {
+                                    is-downloading: item.is_downloading;
+                                    accented: item.is_downloading || i == root.current-index;
                                 }
                             }
                         }

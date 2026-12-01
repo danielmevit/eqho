@@ -31,21 +31,64 @@ pub const PARTIAL_MAX_INFER_S: f64 = 1.5;
 
 pub const NEAR_SILENCE_FACTOR: f32 = 1.5;
 pub const NO_SPEECH_PROB_MAX: f32 = 0.6;
+/// Unconditional no-speech ceiling: when Whisper itself is >80% certain a segment contains no
+/// speech, drop it even if its token logprob is high (typical of YouTube outro hallucinations).
+pub const NO_SPEECH_PROB_HARD_MAX: f32 = 0.80;
 pub const AVG_LOGPROB_MIN: f32 = -1.0;
 
 pub const HALLUCINATION_BLOCKLIST: &[&str] = &[
     "thank you",
     "thank you very much",
+    "thank you so much",
+    "thanks",
     "thanks for watching",
     "thank you for watching",
+    "thanks for listening",
+    "thank you for listening",
+    "see you soon",
+    "see you next time",
+    "see you later",
+    "see you in the next video",
+    "please subscribe",
+    "like and subscribe",
+    "subscribe",
     "you",
     "bye",
     "bye-bye",
+    "bye bye",
+    "goodbye",
     "the end",
     "so",
     "subtitles by the amara.org community",
+    "[blank_audio]",
+    "[music]",
+    "(music)",
     "1",
     "2",
+];
+
+/// Phrases that are overwhelmingly YouTube-outro Whisper silence hallucinations when emitted on
+/// low-speech-probability segments (even inside longer multi-segment clips).
+const OUTRO_HALLUCINATIONS: &[&str] = &[
+    "thank you",
+    "thank you very much",
+    "thank you so much",
+    "thanks for watching",
+    "thank you for watching",
+    "thanks for listening",
+    "thank you for listening",
+    "see you soon",
+    "see you next time",
+    "see you in the next video",
+    "please subscribe",
+    "like and subscribe",
+    "bye-bye",
+    "bye bye",
+    "the end",
+    "subtitles by the amara.org community",
+    "[blank_audio]",
+    "[music]",
+    "(music)",
 ];
 
 const FFT_N: usize = 1024;
@@ -354,12 +397,17 @@ impl PhraseSegmenter {
             return None;
         }
         let pre_chunks: Vec<Vec<f32>> = self.preroll.drain(..).collect();
+        let peak_rms = pre_chunks.iter().map(|c| chunk_rms(c)).fold(0.0_f32, f32::max);
+        // Never flush pure-silence preroll to Whisper on stop — that is a primary trigger for
+        // phantom "Thank you." / "See you soon." hallucinations.
+        if peak_rms < threshold * NEAR_SILENCE_FACTOR {
+            return None;
+        }
         let audio = concat_chunks(&pre_chunks);
         let buf_duration = audio.len() as f64 / SAMPLE_RATE as f64;
         if buf_duration < MIN_PHRASE_DURATION_S {
             return None;
         }
-        let peak_rms = pre_chunks.iter().map(|c| chunk_rms(c)).fold(0.0_f32, f32::max);
         Some(VadEvent::PhraseReady {
             audio,
             peak_rms,
@@ -372,7 +420,20 @@ impl PhraseSegmenter {
             self.reset_phrase();
             return None;
         }
-        let audio = concat_chunks(&self.chunks);
+        // Trim excess leading/trailing dead silence beyond 1 padding chunk (~250–500 ms) so
+        // Whisper never receives 1.2 s of silent runway to hallucinate YouTube outros on.
+        let active_gate = threshold * 0.85;
+        let first_active = self.chunks.iter().position(|c| chunk_rms(c) > active_gate);
+        let last_active = self.chunks.iter().rposition(|c| chunk_rms(c) > active_gate);
+        let slice = match (first_active, last_active) {
+            (Some(lo), Some(hi)) => {
+                let start = lo.saturating_sub(1);
+                let end = (hi + 2).min(self.chunks.len());
+                &self.chunks[start..end]
+            }
+            _ => &self.chunks[..],
+        };
+        let audio = concat_chunks(slice);
         let peak_rms = self.utterance_peak;
         self.reset_phrase();
         Some(VadEvent::PhraseReady {
@@ -417,8 +478,14 @@ pub struct Segment {
     pub avg_logprob: f32,
 }
 
-/// Apply near-silence gate, segment confidence gate, and short-clip
-/// hallucination blocklist.
+fn normalize_hallucination_probe(text: &str) -> String {
+    text.to_lowercase()
+        .trim_matches(|c: char| matches!(c, ' ' | '.' | '!' | '?' | ',' | '"' | '\'' | '…'))
+        .to_owned()
+}
+
+/// Apply near-silence gate, segment confidence gate, per-segment outro phantom filter,
+/// and short-clip hallucination blocklist.
 pub fn filter_segments(
     segments: &[Segment],
     audio_duration_s: f64,
@@ -437,7 +504,19 @@ pub fn filter_segments(
         if t.is_empty() {
             continue;
         }
+        // Unconditional high no-speech probability gate: Whisper itself says no speech was present.
+        if s.no_speech_prob > NO_SPEECH_PROB_HARD_MAX {
+            continue;
+        }
         if s.no_speech_prob > NO_SPEECH_PROB_MAX && s.avg_logprob < AVG_LOGPROB_MIN {
+            continue;
+        }
+        // Drop known Whisper YouTube-outro hallucinations on any segment with elevated no-speech
+        // probability or weak acoustic logprob (even inside longer multi-segment clips).
+        let norm_seg = normalize_hallucination_probe(t);
+        if OUTRO_HALLUCINATIONS.contains(&norm_seg.as_str())
+            && (s.no_speech_prob > 0.25 || s.avg_logprob < -0.55)
+        {
             continue;
         }
         kept.push(t);
@@ -448,11 +527,8 @@ pub fn filter_segments(
         return None;
     }
 
-    if audio_duration_s < 2.0 {
-        let norm = text
-            .to_lowercase()
-            .trim_matches(|c: char| matches!(c, ' ' | '.' | '!' | '?' | '"'))
-            .to_owned();
+    if audio_duration_s < 2.5 {
+        let norm = normalize_hallucination_probe(&text);
         if HALLUCINATION_BLOCKLIST.contains(&norm.as_str()) {
             return None;
         }
@@ -683,6 +759,32 @@ mod tests {
             avg_logprob: -1.5,
         }];
         assert_eq!(filter_segments(&low_conf, 3.0, Some(0.05), 0.003), None);
+
+        // High no_speech_prob (> 0.80) dropped even when token logprob looks confident
+        let high_nsp_outro = vec![Segment {
+            text: "Thank you.".to_owned(),
+            no_speech_prob: 0.85,
+            avg_logprob: -0.25,
+        }];
+        assert_eq!(filter_segments(&high_nsp_outro, 4.0, Some(0.05), 0.003), None);
+
+        // Multi-segment real speech strips phantom "See you soon." outro segment cleanly
+        let mixed = vec![
+            Segment {
+                text: "That needs to change.".to_owned(),
+                no_speech_prob: 0.05,
+                avg_logprob: -0.18,
+            },
+            Segment {
+                text: "See you soon.".to_owned(),
+                no_speech_prob: 0.42,
+                avg_logprob: -0.40,
+            },
+        ];
+        assert_eq!(
+            filter_segments(&mixed, 4.5, Some(0.05), 0.003).as_deref(),
+            Some("That needs to change.")
+        );
     }
 
     #[test]

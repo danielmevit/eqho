@@ -160,12 +160,13 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     assert_eq!(dl_card.download_detail.as_str(), "Downloading 42% · 12.4 MB/s");
     let (en_cards, ml_cards) = split_model_cards(cards);
     assert_eq!(en_cards.len(), 4);
-    assert_eq!(ml_cards.len(), 9);
+    // Legacy uncached `base` is hidden; cached `tiny` remains visible so users can select/delete it.
+    assert_eq!(ml_cards.len(), 8);
 
     win.set_english_models(ModelRc::new(VecModel::from(en_cards)));
     win.set_multilingual_models(ModelRc::new(VecModel::from(ml_cards)));
     assert_eq!(win.get_english_models().row_count(), 4);
-    assert_eq!(win.get_multilingual_models().row_count(), 9);
+    assert_eq!(win.get_multilingual_models().row_count(), 8);
 
     let selected_model = Rc::new(RefCell::new(String::new()));
     let selected_c = Rc::clone(&selected_model);

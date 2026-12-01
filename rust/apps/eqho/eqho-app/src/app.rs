@@ -363,7 +363,7 @@ impl AppUiSink {
                 let (en_cards, multi_cards) = split_model_cards(cards);
                 dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
                 dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
-                eqho_ui::sync_quality_picker_to_window(
+                eqho_ui::sync_quality_picker_to_window_for_engine(
                     &dash,
                     &settings.language,
                     &settings.model_size,
@@ -374,6 +374,7 @@ impl AppUiSink {
                     &snap.download_detail,
                     snap.download_error_key.as_deref(),
                     specs,
+                    &settings.engine_backend,
                 );
                 dash.set_language_warning(
                     language_warning_text_for_specs(&settings.language, &settings.model_size, specs)
@@ -1076,7 +1077,7 @@ impl AppController {
         let (en_cards, multi_cards) = split_model_cards(cards);
         dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
         dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
-        eqho_ui::sync_quality_picker_to_window(
+        eqho_ui::sync_quality_picker_to_window_for_engine(
             dash,
             &s.language,
             &s.model_size,
@@ -1087,6 +1088,7 @@ impl AppController {
             &snap.download_detail,
             snap.download_error_key.as_deref(),
             self.hw_specs,
+            &s.engine_backend,
         );
         dash.set_window_title(dashboard_window_title(&s.model_size, snap.is_dictating).into());
         self.refresh_onboarding_models(None);
@@ -2016,7 +2018,9 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 let c = ctrl_w.borrow();
                 let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 let lang = s.language.clone();
-                let key = eqho_ui::quality_tier_model_key(&lang, tier_idx).to_owned();
+                let use_gpu = eqho_ui::effective_uses_gpu(&s.engine_backend, c.hw_specs);
+                let key =
+                    eqho_ui::quality_tier_model_key_for_hardware(&lang, tier_idx, use_gpu).to_owned();
                 let model_dir = s.resolve_model_dir();
                 let cached = whispercpp_model_path(&model_dir, &key)
                     .metadata()

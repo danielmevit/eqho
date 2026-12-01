@@ -392,6 +392,10 @@ export component DashboardWindow inherits Window {
                 language-selected(i) => { root.language-selected(i); }
                 quality-selected(i) => { root.quality-selected(i); }
                 cancel-quality-download => { root.cancel-quality-download(); }
+                open-models-tab => {
+                    root.active-tab = "models";
+                    root.tab-selected("models");
+                }
                 initial-prompt-changed(s) => { root.initial-prompt-changed(s); }
                 format-cleanup-toggled(b) => { root.format-cleanup-toggled(b); }
                 sound-feedback-toggled(b) => { root.sound-feedback-toggled(b); }
