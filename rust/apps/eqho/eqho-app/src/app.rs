@@ -2159,7 +2159,13 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_copy_history_entry(move |ts_key, txt| {
-            let _ = ctrl_w.borrow().platform.set_text(&txt, false);
+            {
+                let c = ctrl_w.borrow();
+                let _ = c.platform.set_text(&txt, false);
+                if matches!(c.history.clear_paste_failed_by_key(&ts_key), Ok(true)) {
+                    c.refresh_history();
+                }
+            }
             if let Some(d) = dash_w.upgrade() {
                 d.set_copied_ts_key(ts_key.clone());
                 d.set_history_status("Copied to clipboard".into());
@@ -2173,6 +2179,21 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     }
                 });
             }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_mark_history_copied(move |ts_key| {
+            // Defer slightly so the read-only TextInput finishes its native Ctrl+C selection copy
+            // before refreshing history rows clears the yellow "Not pasted" highlight.
+            let ctrl_defer = Rc::clone(&ctrl_w);
+            let key_owned = ts_key.to_string();
+            slint::Timer::single_shot(std::time::Duration::from_millis(50), move || {
+                let c = ctrl_defer.borrow();
+                if matches!(c.history.clear_paste_failed_by_key(&key_owned), Ok(true)) {
+                    c.refresh_history();
+                }
+            });
         });
     }
     {
@@ -2545,36 +2566,54 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
         dash.on_overlay_pill_scale_changed(move |pct| {
             let c = ctrl_w.borrow();
-            c.settings
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .overlay_pill_scale = f64::from(pct) / 100.0;
+            let active = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                s.overlay_pill_scale = f64::from(pct) / 100.0;
+                eqho_ui::detect_active_overlay_preset(&s)
+            };
+            if let Some(d) = dash_w.upgrade() {
+                d.set_overlay_active_preset(active.into());
+                d.set_overlay_preset_status("".into());
+            }
             c.save_settings(false);
             c.apply_theme_and_overlay();
         });
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
         dash.on_overlay_see_through_changed(move |pct| {
             let c = ctrl_w.borrow();
-            c.settings
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .overlay_opacity = 1.0 - (f64::from(pct) / 100.0);
+            let active = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                s.overlay_opacity = 1.0 - (f64::from(pct) / 100.0);
+                eqho_ui::detect_active_overlay_preset(&s)
+            };
+            if let Some(d) = dash_w.upgrade() {
+                d.set_overlay_active_preset(active.into());
+                d.set_overlay_preset_status("".into());
+            }
             c.save_settings(false);
             c.apply_theme_and_overlay();
         });
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
         dash.on_overlay_panel_see_through_changed(move |pct| {
             let c = ctrl_w.borrow();
-            c.settings
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .overlay_panel_opacity = 1.0 - (f64::from(pct) / 100.0);
+            let active = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                s.overlay_panel_opacity = 1.0 - (f64::from(pct) / 100.0);
+                eqho_ui::detect_active_overlay_preset(&s)
+            };
+            if let Some(d) = dash_w.upgrade() {
+                d.set_overlay_active_preset(active.into());
+                d.set_overlay_preset_status("".into());
+            }
             c.save_settings(false);
             c.apply_theme_and_overlay();
         });
@@ -2584,11 +2623,13 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_overlay_panel_blur_changed(move |pct| {
             let c = ctrl_w.borrow();
-            c.settings
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .overlay_panel_blur = pct.clamp(0, 100);
+            let active = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                s.overlay_panel_blur = pct.clamp(0, 100);
+                eqho_ui::detect_active_overlay_preset(&s)
+            };
             if let Some(d) = dash_w.upgrade() {
+                d.set_overlay_active_preset(active.into());
                 d.set_overlay_preset_status("".into());
             }
             c.save_settings(false);
@@ -2600,11 +2641,13 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_overlay_font_size_changed(move |sz| {
             let c = ctrl_w.borrow();
-            c.settings
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .overlay_font_size = sz;
+            let active = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                s.overlay_font_size = sz;
+                eqho_ui::detect_active_overlay_preset(&s)
+            };
             if let Some(d) = dash_w.upgrade() {
+                d.set_overlay_active_preset(active.into());
                 d.set_overlay_preset_status("".into());
             }
             c.save_settings(false);
@@ -2616,11 +2659,13 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_overlay_font_family_selected(move |idx| {
             let c = ctrl_w.borrow();
-            c.settings
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .overlay_font_family = overlay_font_family_key(idx).to_owned();
+            let active = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                s.overlay_font_family = overlay_font_family_key(idx).to_owned();
+                eqho_ui::detect_active_overlay_preset(&s)
+            };
             if let Some(d) = dash_w.upgrade() {
+                d.set_overlay_active_preset(active.into());
                 d.set_overlay_preset_status("".into());
             }
             c.save_settings(false);
@@ -2632,11 +2677,13 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_overlay_font_style_changed(move |idx| {
             let c = ctrl_w.borrow();
-            c.settings
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .overlay_font_style = overlay_font_style_key(idx).to_owned();
+            let active = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                s.overlay_font_style = overlay_font_style_key(idx).to_owned();
+                eqho_ui::detect_active_overlay_preset(&s)
+            };
             if let Some(d) = dash_w.upgrade() {
+                d.set_overlay_active_preset(active.into());
                 d.set_overlay_preset_status("".into());
             }
             c.save_settings(false);
@@ -2648,32 +2695,33 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_overlay_apply_preset(move |key| {
             let c = ctrl_w.borrow();
-            let (applied, status_msg, updated) = {
+            let (applied, active_key, status_msg, updated) = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 let key_str = key.as_str();
                 if key_str == "custom" {
                     if let Some(custom) = s.overlay_custom_preset.clone() {
                         s.apply_overlay_preset(&custom);
-                        (true, "Applied My Preset", s.clone())
+                        (true, "custom", "Applied My Preset", s.clone())
                     } else {
-                        (false, "", s.clone())
+                        (false, "", "", s.clone())
                     }
                 } else if s.apply_builtin_overlay_preset(key_str) {
-                    let msg = match key_str {
-                        "default" => "Applied Default",
-                        "glass" => "Applied Glass",
-                        "subtitles" => "Applied Subtitles",
-                        "compact" => "Applied Compact",
-                        _ => "Preset applied",
+                    let (act, msg) = match key_str {
+                        "default" => ("default", "Applied Default"),
+                        "glass" => ("glass", "Applied Glass"),
+                        "subtitles" => ("subtitles", "Applied Subtitles"),
+                        "compact" => ("compact", "Applied Compact"),
+                        _ => ("", "Preset applied"),
                     };
-                    (true, msg, s.clone())
+                    (true, act, msg, s.clone())
                 } else {
-                    (false, "", s.clone())
+                    (false, "", "", s.clone())
                 }
             };
             if applied {
                 if let Some(d) = dash_w.upgrade() {
                     sync_overlay_settings_to_window(&d, &updated);
+                    d.set_overlay_active_preset(active_key.into());
                     d.set_overlay_preset_status(status_msg.into());
                 }
                 c.save_settings(false);
@@ -2693,6 +2741,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             };
             if let Some(d) = dash_w.upgrade() {
                 sync_overlay_settings_to_window(&d, &updated);
+                d.set_overlay_active_preset("custom".into());
                 d.set_overlay_preset_status("Preset saved".into());
             }
             c.save_settings(false);
@@ -2710,6 +2759,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             };
             if let Some(d) = dash_w.upgrade() {
                 sync_overlay_settings_to_window(&d, &updated);
+                d.set_overlay_active_preset("default".into());
                 d.set_overlay_preset_status("Reset to default".into());
             }
             c.save_settings(false);

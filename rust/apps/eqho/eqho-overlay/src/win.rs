@@ -7,7 +7,7 @@ use std::ffi::c_void;
 use std::ptr::{copy_nonoverlapping, null_mut};
 use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -43,6 +43,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::PCWSTR;
 
 use crate::canvas::PremulCanvas;
+use crate::liquid_glass::{
+    LIQUID_GLASS_PAD, LiquidGlassParams, LiquidGlassScratch, render_liquid_glass,
+};
 use crate::pure::{
     self, FRAME_MS, OverlayConfig, OverlayRect, PANEL_MAX_W, PANEL_PADDING_X, PANEL_PADDING_Y,
     PANEL_RADIUS, PillAnimator, WorkArea,
@@ -54,7 +57,7 @@ use crate::underbar::{
     UNDERBAR_REST_ALPHA_RATIO, UnderbarControl, UnderbarLayout, UnderbarPlacement, UnderbarTheme,
     UnderbarVisibility,
 };
-use crate::win_glass::{GlassCompositor, GlassWindow};
+use crate::win_glass::{BackdropCapture, set_capture_excluded};
 use crate::{FlagBitmapProvider, OverlayAction, OverlayActionCallback};
 
 const WM_APP_CMD: u32 = WM_APP + 1;
@@ -468,10 +471,13 @@ struct OverlayState {
     bar_hwnd: HWND,
     popup_hwnd: HWND,
     recovery_hwnd: HWND,
-    glass_comp: Option<GlassCompositor>,
-    panel_glass: Option<GlassWindow>,
-    popup_glass: Option<GlassWindow>,
-    recovery_glass: Option<GlassWindow>,
+    backdrop_capture: BackdropCapture,
+    glass_scratch: LiquidGlassScratch,
+    panel_capture_excluded: bool,
+    panel_affinity_wanted: bool,
+    popup_capture_excluded: bool,
+    recovery_capture_excluded: bool,
+    last_glass_refresh: Instant,
     animator: PillAnimator,
     pill_dib: LayeredDib,
     panel_dib: LayeredDib,
@@ -699,10 +705,15 @@ impl OverlayState {
         should_quit
     }
 
-    fn hide_panel_now(&mut self) {
-        if let Some(glass) = self.panel_glass.as_mut() {
-            glass.hide();
+    fn sync_panel_capture_affinity(&mut self) {
+        let want = self.config.panel_blur > 0;
+        if want != self.panel_affinity_wanted {
+            self.panel_affinity_wanted = want;
+            self.panel_capture_excluded = set_capture_excluded(self.panel_hwnd, want) && want;
         }
+    }
+
+    fn hide_panel_now(&mut self) {
         if self.panel_shown {
             // SAFETY: Hiding panel window without activating.
             unsafe {
@@ -714,9 +725,6 @@ impl OverlayState {
     }
 
     fn hide_recovery_now(&mut self) {
-        if let Some(glass) = self.recovery_glass.as_mut() {
-            glass.hide();
-        }
         if self.recovery_shown {
             // SAFETY: Hiding recovery card window without activating.
             unsafe {
@@ -758,17 +766,6 @@ impl OverlayState {
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
-        if let (Some(comp), Some(glass)) = (self.glass_comp.as_ref(), self.recovery_glass.as_mut())
-        {
-            glass.sync(
-                comp,
-                self.recovery_hwnd,
-                self.recovery_rect,
-                RECOVERY_CARD_RADIUS,
-                70,
-                1.0,
-            );
-        }
     }
 
     fn render_recovery_frame(&mut self) {
@@ -776,30 +773,55 @@ impl OverlayState {
         let theme = UnderbarTheme::for_theme(self.config.dark_theme);
         let dark = self.config.dark_theme;
 
-        // Translucent frosted glass notification card matching Eqho's 16px UI roundness.
-        let card_bg = if dark {
-            Rgba::new(0x16, 0x16, 0x1B, 184)
-        } else {
-            Rgba::new(0xFC, 0xFC, 0xFE, 196)
-        };
-        let card_border = if dark {
-            Rgba::new(0xFF, 0xFF, 0xFF, 44)
-        } else {
-            Rgba::new(0x1A, 0x1C, 0x1F, 34)
-        };
         let dot_yellow = if dark {
             Rgba::rgb(0xD2, 0x99, 0x22)
         } else {
             Rgba::rgb(0x9A, 0x67, 0x00)
         };
 
-        self.recovery_canvas.reset(layout.width, layout.height);
-        self.recovery_canvas.fill_rounded_rect(
-            LocalRect::new(0, 0, layout.width, layout.height),
-            RECOVERY_CARD_RADIUS,
-            card_bg,
-            Some(card_border),
-        );
+        // Authentic Apple Liquid Glass notification card matching Eqho's 16px UI roundness.
+        let mut drew_glass = false;
+        if self.recovery_capture_excluded
+            && let Some(bg) = self
+                .backdrop_capture
+                .capture_padded(self.recovery_rect, LIQUID_GLASS_PAD)
+        {
+            render_liquid_glass(
+                &mut self.recovery_canvas,
+                &mut self.glass_scratch,
+                bg,
+                LIQUID_GLASS_PAD,
+                layout.width,
+                layout.height,
+                LiquidGlassParams {
+                    blur_pct: 72,
+                    opacity: if dark { 0.44 } else { 0.50 },
+                    dark_theme: dark,
+                    radius: RECOVERY_CARD_RADIUS,
+                    refraction_strength: 0.9,
+                },
+            );
+            drew_glass = true;
+        }
+        if !drew_glass {
+            let card_bg = if dark {
+                Rgba::new(0x16, 0x16, 0x1B, 224)
+            } else {
+                Rgba::new(0xFC, 0xFC, 0xFE, 232)
+            };
+            let card_border = if dark {
+                Rgba::new(0xFF, 0xFF, 0xFF, 44)
+            } else {
+                Rgba::new(0x1A, 0x1C, 0x1F, 34)
+            };
+            self.recovery_canvas.reset(layout.width, layout.height);
+            self.recovery_canvas.fill_rounded_rect(
+                LocalRect::new(0, 0, layout.width, layout.height),
+                RECOVERY_CARD_RADIUS,
+                card_bg,
+                Some(card_border),
+            );
+        }
 
         // Yellow notification dot (7x7 circle)
         self.recovery_canvas.fill_rounded_rect(
@@ -994,9 +1016,6 @@ impl OverlayState {
     fn close_lang_popup(&mut self) {
         self.uninstall_kb_hook();
         self.visibility.set_lang_menu_open(false);
-        if let Some(glass) = self.popup_glass.as_mut() {
-            glass.hide();
-        }
         if self.popup_shown {
             // SAFETY: Hiding language popup window without activating.
             unsafe {
@@ -1039,9 +1058,6 @@ impl OverlayState {
                 self.popup_rect.height as i32,
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
-        }
-        if let (Some(comp), Some(glass)) = (self.glass_comp.as_ref(), self.popup_glass.as_mut()) {
-            glass.sync(comp, self.popup_hwnd, self.popup_rect, POPUP_RADIUS, 72, 1.0);
         }
         self.popup_shown = true;
         self.prev_mouse_down = is_mouse_button_down();
@@ -1217,6 +1233,7 @@ impl OverlayState {
     fn cmd_update_config(&mut self, cfg: OverlayConfig) {
         let was_enabled = self.config.enabled;
         self.config = cfg;
+        self.sync_panel_capture_affinity();
         self.visibility
             .set_controls_enabled(self.config.controls_enabled);
         self.visibility.set_pinned(self.config.controls_pinned);
@@ -1240,11 +1257,6 @@ impl OverlayState {
             if self.popup_shown {
                 self.recompute_popup_layout();
                 self.render_popup_frame();
-                if let (Some(comp), Some(glass)) =
-                    (self.glass_comp.as_ref(), self.popup_glass.as_mut())
-                {
-                    glass.sync(comp, self.popup_hwnd, self.popup_rect, POPUP_RADIUS, 72, 1.0);
-                }
             }
             if self.panel_shown {
                 self.layout_and_show_panel();
@@ -1252,18 +1264,6 @@ impl OverlayState {
         }
         if self.recovery_shown {
             self.render_recovery_frame();
-            if let (Some(comp), Some(glass)) =
-                (self.glass_comp.as_ref(), self.recovery_glass.as_mut())
-            {
-                glass.sync(
-                    comp,
-                    self.recovery_hwnd,
-                    self.recovery_rect,
-                    RECOVERY_CARD_RADIUS,
-                    70,
-                    1.0,
-                );
-            }
         }
     }
 
@@ -1368,8 +1368,10 @@ impl OverlayState {
         );
 
         self.panel_rect = rect;
+        self.sync_panel_capture_affinity();
         self.render_panel_frame();
-        // SAFETY: Showing and positioning layered frosted panel window without stealing focus.
+        self.last_glass_refresh = Instant::now();
+        // SAFETY: Showing and positioning layered Apple Liquid Glass panel window without stealing focus.
         unsafe {
             let _ = ShowWindow(self.panel_hwnd, SW_SHOWNOACTIVATE);
             let _ = SetWindowPos(
@@ -1382,17 +1384,6 @@ impl OverlayState {
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
-        let fade_f = self.animator.alpha_logical.clamp(0.0, 1.0);
-        if let (Some(comp), Some(glass)) = (self.glass_comp.as_ref(), self.panel_glass.as_mut()) {
-            glass.sync(
-                comp,
-                self.panel_hwnd,
-                self.panel_rect,
-                PANEL_RADIUS,
-                self.config.panel_blur,
-                fade_f,
-            );
-        }
         self.panel_shown = true;
     }
 
@@ -1401,66 +1392,83 @@ impl OverlayState {
         let h = self.panel_rect.height.max(1);
         let dark = self.config.dark_theme;
 
-        // Smooth independent tint opacity (0%..100% see-through) over optional real Apple-glass
-        // GPU blur (`panel_glass`). When blur > 0%, keep a whisper-thin specular glass rim even at
-        // 100% see-through so clear frosted glass stays defined; when blur == 0% and see-through == 100%,
-        // both fill and border disappear completely for pure floating subtitles.
+        // Smooth independent tint opacity (0%..100% see-through) + real-time Apple Liquid Glass
+        // (live blurred & refracted desktop backdrop with curved meniscus dispersion and specular rim).
+        // When blur == 0% and see-through == 100%, both fill and border disappear cleanly for subtitles.
         let opacity = (self.config.panel_opacity as f32).clamp(0.0, 1.0);
         let has_blur = self.config.panel_blur > 0;
-        let max_bg_alpha: f32 = if has_blur {
-            if dark { 205.0 } else { 218.0 }
-        } else if dark {
-            232.0
-        } else {
-            244.0
-        };
-        let bg_alpha = (opacity * max_bg_alpha).round().clamp(0.0, 255.0) as u8;
-        let border_alpha = if has_blur {
-            let base = if dark { 34.0 } else { 28.0 };
-            let extra = if dark { 28.0 } else { 24.0 };
-            (base + opacity * extra).round().clamp(0.0, 255.0) as u8
-        } else {
-            (opacity * if dark { 44.0 } else { 36.0 })
+        let mut used_liquid_glass = false;
+        if has_blur
+            && self.panel_capture_excluded
+            && let Some(bg) = self
+                .backdrop_capture
+                .capture_padded(self.panel_rect, LIQUID_GLASS_PAD)
+        {
+            render_liquid_glass(
+                &mut self.panel_canvas,
+                &mut self.glass_scratch,
+                bg,
+                LIQUID_GLASS_PAD,
+                w,
+                h,
+                LiquidGlassParams {
+                    blur_pct: self.config.panel_blur,
+                    opacity,
+                    dark_theme: dark,
+                    radius: PANEL_RADIUS,
+                    refraction_strength: 1.0,
+                },
+            );
+            used_liquid_glass = true;
+        }
+
+        if !used_liquid_glass {
+            let max_bg_alpha: f32 = if dark { 232.0 } else { 244.0 };
+            let bg_alpha = (opacity * max_bg_alpha).round().clamp(0.0, 255.0) as u8;
+            let border_alpha = (opacity * if dark { 44.0 } else { 36.0 })
                 .round()
-                .clamp(0.0, 255.0) as u8
-        };
-        let panel_bg = if dark {
-            Rgba::new(0x14, 0x15, 0x1B, bg_alpha)
-        } else {
-            Rgba::new(0xFF, 0xFF, 0xFF, bg_alpha)
-        };
-        let panel_border = (border_alpha > 0).then(|| {
-            if dark {
-                Rgba::new(0xFF, 0xFF, 0xFF, border_alpha)
+                .clamp(0.0, 255.0) as u8;
+            let panel_bg = if dark {
+                Rgba::new(0x14, 0x15, 0x1B, bg_alpha)
             } else {
-                Rgba::new(0x1A, 0x1C, 0x1F, border_alpha)
+                Rgba::new(0xFF, 0xFF, 0xFF, bg_alpha)
+            };
+            let panel_border = (border_alpha > 0).then(|| {
+                if dark {
+                    Rgba::new(0xFF, 0xFF, 0xFF, border_alpha)
+                } else {
+                    Rgba::new(0x1A, 0x1C, 0x1F, border_alpha)
+                }
+            });
+            self.panel_canvas.reset(w, h);
+            if bg_alpha > 0 || panel_border.is_some() {
+                self.panel_canvas.fill_rounded_rect(
+                    LocalRect::new(0, 0, w, h),
+                    PANEL_RADIUS,
+                    panel_bg,
+                    panel_border,
+                );
             }
-        });
+        }
+
         let fg_color = if dark {
             Rgba::rgb(0xF5, 0xF6, 0xF8)
         } else {
             Rgba::rgb(0x1A, 0x1C, 0x1F)
         };
 
-        self.panel_canvas.reset(w, h);
-        if bg_alpha > 0 || panel_border.is_some() {
-            self.panel_canvas.fill_rounded_rect(
-                LocalRect::new(0, 0, w, h),
-                PANEL_RADIUS,
-                panel_bg,
-                panel_border,
-            );
-        }
-
         if !self.panel_text.is_empty()
             && let Some(font) = self.ensure_font()
         {
             let text_w = w.saturating_sub((2 * PANEL_PADDING_X) as u32).max(1);
             let text_h = h.saturating_sub((2 * PANEL_PADDING_Y) as u32).max(1);
-            if opacity < 0.35 {
-                let shadow_alpha = (((0.35 - opacity) / 0.35) * 145.0)
-                    .round()
-                    .clamp(0.0, 145.0) as u8;
+            if opacity < 0.55 || used_liquid_glass {
+                let shadow_factor = if used_liquid_glass {
+                    ((1.0 - opacity * 0.65) * 0.85).clamp(0.28, 0.85)
+                } else {
+                    ((0.55 - opacity) / 0.55).clamp(0.0, 1.0)
+                };
+                let shadow_alpha = (shadow_factor * 155.0).round().clamp(0.0, 155.0) as u8;
                 if shadow_alpha > 0 {
                     let shadow_color = if dark {
                         Rgba::new(0x00, 0x00, 0x00, shadow_alpha)
@@ -1574,12 +1582,18 @@ impl OverlayState {
             }
         }
 
+        if self.panel_shown
+            && self.config.panel_blur > 0
+            && self.panel_capture_excluded
+            && now.duration_since(self.last_glass_refresh) >= Duration::from_millis(50)
+        {
+            self.last_glass_refresh = now;
+            self.render_panel_frame();
+        }
+
         if !self.visible && self.animator.alpha_logical <= 0.0 {
             self.stop_timer();
             self.hide_bar_now();
-            if let Some(glass) = self.panel_glass.as_mut() {
-                glass.hide();
-            }
             // SAFETY: Hiding overlay windows once fade-out completes.
             unsafe {
                 let _ = ShowWindow(self.pill_hwnd, SW_HIDE);
@@ -1635,22 +1649,6 @@ impl OverlayState {
                     &self.panel_canvas.pixels,
                     fade_alpha,
                 );
-                if let (Some(comp), Some(glass)) =
-                    (self.glass_comp.as_ref(), self.panel_glass.as_mut())
-                {
-                    if fade_f > 0.005 && self.config.panel_blur > 0 {
-                        glass.sync(
-                            comp,
-                            self.panel_hwnd,
-                            self.panel_rect,
-                            PANEL_RADIUS,
-                            self.config.panel_blur,
-                            fade_f,
-                        );
-                    } else {
-                        glass.set_opacity(fade_f);
-                    }
-                }
                 self.last_panel_alpha = fade_alpha;
             }
         }
@@ -1860,15 +1858,39 @@ impl OverlayState {
             recent_flags.push(self.get_flag(&chip.code));
         }
 
-        self.popup_canvas.reset(layout.width, layout.height);
-
-        // Outer rounded card matching Eqho's 14px UI card radius over Apple Glass backdrop.
-        self.popup_canvas.fill_rounded_rect(
-            LocalRect::new(0, 0, layout.width, layout.height),
-            POPUP_RADIUS,
-            theme.popup_bg,
-            Some(theme.popup_border),
-        );
+        // Outer rounded card matching Eqho's 14px UI card radius with Apple Liquid Glass backdrop.
+        let mut drew_glass = false;
+        if self.popup_capture_excluded
+            && let Some(bg) = self
+                .backdrop_capture
+                .capture_padded(self.popup_rect, LIQUID_GLASS_PAD)
+        {
+            render_liquid_glass(
+                &mut self.popup_canvas,
+                &mut self.glass_scratch,
+                bg,
+                LIQUID_GLASS_PAD,
+                layout.width,
+                layout.height,
+                LiquidGlassParams {
+                    blur_pct: 72,
+                    opacity: if self.config.dark_theme { 0.56 } else { 0.64 },
+                    dark_theme: self.config.dark_theme,
+                    radius: POPUP_RADIUS,
+                    refraction_strength: 0.85,
+                },
+            );
+            drew_glass = true;
+        }
+        if !drew_glass {
+            self.popup_canvas.reset(layout.width, layout.height);
+            self.popup_canvas.fill_rounded_rect(
+                LocalRect::new(0, 0, layout.width, layout.height),
+                POPUP_RADIUS,
+                theme.popup_bg,
+                Some(theme.popup_border),
+            );
+        }
 
         // Top search input bar (accent border indicates active search typing without focus steal).
         self.popup_canvas.fill_rounded_rect(
@@ -2743,12 +2765,13 @@ fn run_overlay_thread(
         return;
     };
 
-    // Hardware-accelerated Windows 10/11 Composition Apple-glass backdrop windows (placed 1 Z-order
-    // step beneath the layered foreground text box, language popup, and recovery card).
-    let glass_comp = GlassCompositor::new(hinstance.into());
-    let panel_glass = glass_comp.as_ref().and_then(GlassCompositor::create_window);
-    let popup_glass = glass_comp.as_ref().and_then(GlassCompositor::create_window);
-    let recovery_glass = glass_comp.as_ref().and_then(GlassCompositor::create_window);
+    // Exclude glass-backed layered windows from DWM screen capture (`WDA_EXCLUDEFROMCAPTURE`) so
+    // live `BitBlt` samples the real desktop directly beneath them without hiding or flickering.
+    let panel_affinity_wanted = config.panel_blur > 0;
+    let panel_capture_excluded =
+        panel_affinity_wanted && set_capture_excluded(panel_hwnd, true);
+    let popup_capture_excluded = set_capture_excluded(popup_hwnd, true);
+    let recovery_capture_excluded = set_capture_excluded(recovery_hwnd, true);
 
     let visibility = UnderbarVisibility::new(config.controls_enabled, config.controls_pinned);
     let now = Instant::now();
@@ -2763,10 +2786,13 @@ fn run_overlay_thread(
         bar_hwnd,
         popup_hwnd,
         recovery_hwnd,
-        glass_comp,
-        panel_glass,
-        popup_glass,
-        recovery_glass,
+        backdrop_capture: BackdropCapture::new(),
+        glass_scratch: LiquidGlassScratch::default(),
+        panel_capture_excluded,
+        panel_affinity_wanted,
+        popup_capture_excluded,
+        recovery_capture_excluded,
+        last_glass_refresh: now,
         animator: PillAnimator::new(),
         pill_dib: LayeredDib::new(),
         panel_dib: LayeredDib::new(),

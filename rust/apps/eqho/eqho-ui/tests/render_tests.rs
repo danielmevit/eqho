@@ -108,7 +108,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     );
     win.set_mic_names(ModelRc::new(VecModel::from(vec![
         "System Default".into(),
-        "Microphone Array (Realtek Audio)".into(),
+        "Microphone Array (Realtek(R) High Definition Audio)".into(),
     ])));
     // Exercise all model card states simultaneously in the visible 2x2 English grid:
     // Active (distil-large-v3), Cached/Ready (distil-medium.en), Not downloaded (distil-small.en),
@@ -218,12 +218,20 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     win.set_tour_active(false);
     win.set_tour_backdrop(slint::Image::default());
 
-    // 2. Models tab (wide dark, wide light, narrow dark & narrow light)
+    // 2. Models tab (wide dark with smart upward hover tooltip, wide light, narrow dark & narrow light)
     win.set_active_tab("models".into());
     win.set_logo_image(dark_logo.clone());
+    let tip_models = win.global::<HoverTooltip>();
+    tip_models.set_text("Recommended for this PC".into());
+    tip_models.set_anchor_x(164.0);
+    tip_models.set_anchor_y(132.0);
+    tip_models.set_anchor_w(20.0);
+    tip_models.set_anchor_h(20.0);
+    tip_models.set_visible(true);
     let models_dark = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
     assert_non_uniform_and_valid_png(&models_dark, 940, 560);
     maybe_save_png(dump_dir.as_ref(), "03_models_dark_940x560", &models_dark, 940, 560);
+    tip_models.set_visible(false);
 
     win.set_logo_image(light_logo.clone());
     let models_light = render_dashboard_rgba(&window_adapter, &win, 940, 560, false);
@@ -523,15 +531,17 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         560,
     );
 
-    // 6b. UI Zoom responsiveness matrix (100%, 125%, 150%, 200% on General + Settings -> Overlay)
+    // 6b. UI Zoom responsiveness matrix (100%, 125%, 150%, 175%, 200% on General with long mic name + Settings -> Overlay)
     win.set_store_build(false);
     win.set_onboarding_active(false);
     win.set_active_tab("general".into());
+    win.set_mic_index(1);
     win.set_logo_image(wordmark_image(true));
     for (tag, ui_scale) in [
         ("100", 1.0_f64),
         ("125", 1.25_f64),
         ("150", 1.5_f64),
+        ("175", 1.75_f64),
         ("200", 2.0_f64),
     ] {
         let (w, h) = ui_window_size_for_scale(ui_scale);
@@ -551,7 +561,8 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             win.set_settings_open(true);
             win.set_settings_section("overlay".into());
             win.set_overlay_has_custom_preset(true);
-            win.set_overlay_preset_status("Preset saved".into());
+            win.set_overlay_active_preset("glass".into());
+            win.set_overlay_preset_status("Applied Glass".into());
             let overlay_frame = render_dashboard_rgba(&window_adapter, &win, wu, hu, true);
             assert_non_uniform_and_valid_png(&overlay_frame, wu, hu);
             maybe_save_png(

@@ -392,18 +392,20 @@ export component RecoveryBanner inherits Rectangle {
 
         // Top header row: yellow dot + clear title
         HorizontalLayout {
-            spacing: 7px;
+            spacing: 7px * Theme.scale;
             alignment: start;
-            VerticalLayout {
-                alignment: center;
+            Rectangle {
+                width: 7px * Theme.scale;
+                height: banner-title.preferred-height;
                 Rectangle {
-                    width: 7px;
-                    height: 7px;
-                    border-radius: 3.5px;
+                    width: 7px * Theme.scale;
+                    height: 7px * Theme.scale;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 3.5px * Theme.scale;
                     background: Theme.warning;
                 }
             }
-            Text {
+            banner-title := Text {
                 text: root.paste-target-label != ""
                     ? "Not pasted — no text box was focused"
                     : "Dictation couldn't be pasted automatically";

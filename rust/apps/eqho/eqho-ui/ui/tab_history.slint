@@ -76,6 +76,7 @@ export component HistoryTab inherits Rectangle {
     callback export-history();
     callback clear-history();
     callback copy-history-entry(string, string);
+    callback mark-history-copied(string);
     callback delete-history-entry(string);
     callback toggle-trash-view(bool);
     callback restore-trash-entry(string);
@@ -332,18 +333,20 @@ export component HistoryTab inherits Rectangle {
                             }
 
                             if row.paste_failed && !root.showing-trash : HorizontalLayout {
-                                spacing: 5px;
+                                spacing: 5px * Theme.scale;
                                 alignment: start;
-                                VerticalLayout {
-                                    alignment: center;
+                                Rectangle {
+                                    width: 6px * Theme.scale;
+                                    height: not-pasted-lbl.preferred-height;
                                     Rectangle {
-                                        width: 6px;
-                                        height: 6px;
-                                        border-radius: 3px;
+                                        width: 6px * Theme.scale;
+                                        height: 6px * Theme.scale;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: 3px * Theme.scale;
                                         background: Theme.warning;
                                     }
                                 }
-                                Text {
+                                not-pasted-lbl := Text {
                                     text: "Not pasted";
                                     font-size: Theme.font-size-xs;
                                     font-weight: 600;
@@ -361,17 +364,34 @@ export component HistoryTab inherits Rectangle {
                         }
 
                         // Read-only TextInput so users can highlight & Ctrl+C any portion of a
-                        // transcript without making local history editable.
-                        TextInput {
-                            text: row.text;
-                            read-only: true;
-                            font-size: Theme.font-size-base;
-                            color: Theme.text;
-                            selection-background-color: Theme.accent-selected;
-                            selection-foreground-color: Theme.text;
-                            single-line: false;
-                            wrap: word-wrap;
-                            accessible-label: "Transcript text";
+                        // transcript without making local history editable; Ctrl+C also clears the
+                        // yellow "Not pasted" highlight once the user copies the text.
+                        FocusScope {
+                            focus-on-click: false;
+                            min-height: transcript-input.preferred-height;
+                            capture-key-pressed(ev) => {
+                                if (row.paste_failed
+                                    && !root.showing-trash
+                                    && (ev.modifiers.control || ev.modifiers.meta)
+                                    && (ev.text == "c" || ev.text == "C")) {
+                                    root.mark-history-copied(row.ts_key);
+                                }
+                                return reject;
+                            }
+
+                            transcript-input := TextInput {
+                                width: parent.width;
+                                height: parent.height;
+                                text: row.text;
+                                read-only: true;
+                                font-size: Theme.font-size-base;
+                                color: Theme.text;
+                                selection-background-color: Theme.accent-selected;
+                                selection-foreground-color: Theme.text;
+                                single-line: false;
+                                wrap: word-wrap;
+                                accessible-label: "Transcript text";
+                            }
                         }
                     }
 

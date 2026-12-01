@@ -313,6 +313,12 @@ impl DictationCoordinator {
                     .platform
                     .set_text(&t, false)
                     .map_err(|e| e.to_string())?;
+                if matches!(
+                    self.inner.history.clear_paste_failed_matching_text(&t),
+                    Ok(true)
+                ) {
+                    self.inner.ui.on_history_changed();
+                }
                 Ok(true)
             }
             _ => Ok(false),
@@ -361,6 +367,12 @@ impl DictationCoordinator {
                     let mut st = lock_unpoisoned(&self.inner.state);
                     st.last_injected = text.clone();
                     st.recovery.clear();
+                }
+                if matches!(
+                    self.inner.history.clear_paste_failed_matching_text(&text),
+                    Ok(true)
+                ) {
+                    self.inner.ui.on_history_changed();
                 }
                 self.inner.ui.on_recovery_available_with_target(None, None);
                 Ok(label)
@@ -3367,5 +3379,56 @@ mod tests {
         );
         assert_eq!(friendly_app_label(Some("")), None);
         assert_eq!(friendly_app_label(None), None);
+    }
+
+    #[test]
+    fn recovery_copy_and_paste_clear_history_paste_failed_flag() {
+        let dir = temp_dir("recovery_clears_history_flag");
+        let platform = Arc::new(FakePlatform::new(WindowHandle(95)));
+        let ui = Arc::new(RecordingUi::new());
+        let speech = FakeSpeech::with_responses(vec![]);
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        hist.append_failed_paste(
+            "Pasted intro. Missing tail sentence.",
+            2.4,
+            "distil-large-v3",
+            "en",
+        )
+        .unwrap();
+        let coord = DictationCoordinator::new(
+            Settings::default(),
+            dir.join("settings.json"),
+            hist,
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+
+        lock_unpoisoned(&coord.inner.state)
+            .recovery
+            .store("Missing tail sentence.");
+        assert!(coord.copy_last_dictation().unwrap());
+        let entries = coord.inner.history.read_all();
+        assert_eq!(entries.len(), 1);
+        assert!(!entries[0].paste_failed);
+
+        coord
+            .inner
+            .history
+            .append_failed_paste("Recovered via paste button.", 1.2, "distil-large-v3", "en")
+            .unwrap();
+        {
+            let mut st = lock_unpoisoned(&coord.inner.state);
+            st.recovery.store("Recovered via paste button.");
+            st.last_external_target = Some((WindowHandle(95), Some("Editor".to_owned())));
+        }
+        assert_eq!(
+            coord.paste_recovery_to_previous_window().unwrap(),
+            "Editor"
+        );
+        let entries2 = coord.inner.history.read_all();
+        assert!(entries2.iter().all(|e| !e.paste_failed));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -128,6 +128,7 @@ export component DashboardWindow inherits Window {
     callback export-history();
     callback clear-history();
     callback copy-history-entry(string, string);
+    callback mark-history-copied(string);
     callback delete-history-entry(string);
     callback toggle-trash-view(bool);
     callback restore-trash-entry(string);
@@ -163,6 +164,7 @@ export component DashboardWindow inherits Window {
     in-out property <int> overlay-font-family-index: 0;
     in-out property <int> overlay-font-style-index: 0;
     in-out property <bool> overlay-has-custom-preset: false;
+    in-out property <string> overlay-active-preset: "default";
     in-out property <string> overlay-preset-status: "";
     in property <string> app-version: "0.9.5";
     in-out property <string> active-engine-display: "whisper.cpp 1.8.4";
@@ -414,6 +416,7 @@ export component DashboardWindow inherits Window {
                 export-history => { root.export-history(); }
                 clear-history => { root.clear-history(); }
                 copy-history-entry(ts, t) => { root.copy-history-entry(ts, t); }
+                mark-history-copied(ts) => { root.mark-history-copied(ts); }
                 delete-history-entry(ts) => { root.delete-history-entry(ts); }
                 toggle-trash-view(show) => { root.toggle-trash-view(show); }
                 restore-trash-entry(ts) => { root.restore-trash-entry(ts); }
@@ -484,6 +487,7 @@ export component DashboardWindow inherits Window {
         overlay-font-family-index <=> root.overlay-font-family-index;
         overlay-font-style-index <=> root.overlay-font-style-index;
         overlay-has-custom-preset <=> root.overlay-has-custom-preset;
+        overlay-active-preset <=> root.overlay-active-preset;
         overlay-preset-status <=> root.overlay-preset-status;
         app-version: root.app-version;
         active-engine-display: root.active-engine-display;

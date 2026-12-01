@@ -799,7 +799,8 @@ export component Dropdown inherits Rectangle {
     property <int> hl: root.current-index;
     property <length> scroll-y: 0px;
 
-    min-width: Math.max(140px * Theme.scale, val.preferred-width + 36px * Theme.scale);
+    min-width: 110px * Theme.scale;
+    preferred-width: Math.max(140px * Theme.scale, val.preferred-width + 36px * Theme.scale);
     height: 32px * Theme.scale;
     horizontal-stretch: 0;
     border-radius: 9px * Theme.scale;
@@ -910,8 +911,8 @@ export component Dropdown inherits Rectangle {
     }
 
     val := Text {
-        x: 10px;
-        width: parent.width - 30px;
+        x: 10px * Theme.scale;
+        width: Math.max(0px, parent.width - 30px * Theme.scale);
         text: root.current-value;
         font-size: Theme.font-size-label;
         color: Theme.text;
@@ -920,7 +921,7 @@ export component Dropdown inherits Rectangle {
         accessible-role: none;
     }
     Chevron {
-        x: parent.width - 18px;
+        x: parent.width - 18px * Theme.scale;
         y: (parent.height - self.height) / 2;
         stroke: Theme.text-muted;
     }

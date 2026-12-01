@@ -54,26 +54,144 @@ component ModalSidebarItem inherits Rectangle {
     }
 }
 
-// Clean grouped card inside the Settings modal right pane (steps lighter in dark mode, matching GatherOS dark).
+// Clean grouped card inside the Settings modal right pane with an optional integrated header bar
+// (subsection title sits cleanly inside the card, matching General tab's SectionCard style).
 component SettingsGroup inherits Rectangle {
+    in property <string> title: "";
+    in property <string> status-text: "";
+
     background: Theme.dark ? #202026 : Theme.bg;
     border-radius: 11px;
     border-width: 1px;
     border-color: Theme.dark ? #2F2F38 : Theme.border-subtle;
-    min-height: grp-lay.preferred-height;
+    min-height: grp-outer.preferred-height;
 
-    grp-lay := VerticalLayout {
-        padding: Theme.space-14;
-        spacing: Theme.space-12;
-        @children
+    grp-outer := VerticalLayout {
+        spacing: 0px;
+
+        if root.title != "" : VerticalLayout {
+            spacing: 0px;
+            HorizontalLayout {
+                padding-left: Theme.space-14;
+                padding-right: Theme.space-14;
+                padding-top: 9px * Theme.scale;
+                padding-bottom: 8px * Theme.scale;
+                alignment: space-between;
+                spacing: Theme.space-8;
+
+                Text {
+                    text: root.title;
+                    font-size: Theme.font-size-xs;
+                    font-weight: 700;
+                    letter-spacing: 0.7px;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+
+                if root.status-text != "" : Text {
+                    text: root.status-text;
+                    font-size: Theme.font-size-xs;
+                    font-weight: 600;
+                    color: Theme.accent-text;
+                    vertical-alignment: center;
+                }
+            }
+            HorizontalLayout {
+                padding-left: 1px;
+                padding-right: 1px;
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border-subtle;
+                }
+            }
+        }
+
+        VerticalLayout {
+            padding: Theme.space-14;
+            spacing: Theme.space-12;
+            @children
+        }
     }
 }
 
-component SettingsSubHeader inherits Text {
-    font-size: Theme.font-size-xs;
-    font-weight: 700;
-    letter-spacing: 0.7px;
-    color: Theme.text-muted;
+// Selectable overlay preset button: outlines the active preset in Eqho's brand blue accent color.
+component PresetButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    min-height: 31px * Theme.scale;
+    max-height: self.min-height;
+    horizontal-stretch: 1;
+    border-radius: 9px * Theme.scale;
+    border-width: root.active ? 1.5px : 1px;
+    border-color: root.active
+        ? Theme.accent-line
+        : (touch.has-hover && root.enabled ? Theme.text-muted : Theme.border);
+    background: root.active
+        ? (touch.pressed ? Theme.accent-selected : Theme.accent-muted)
+        : touch.pressed && root.enabled ? Theme.button-outline-pressed
+        : touch.has-hover && root.enabled ? Theme.surface-hover
+        : Theme.dark ? #FFFFFF08 : Theme.surface;
+    opacity: root.enabled ? 1.0 : 0.45;
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    Text {
+        text: root.text;
+        font-size: Theme.font-size-label;
+        font-weight: root.active ? 600 : 400;
+        color: root.active ? Theme.accent-text : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Understated clickable inline text link for About footer attributions.
+component SubtleLink inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    min-width: lbl.preferred-width;
+    min-height: lbl.preferred-height + 2px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    background: transparent;
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    lbl := Text {
+        text: root.text;
+        font-size: Theme.font-size-xs;
+        color: touch.has-hover ? Theme.accent-text : Theme.text-muted;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    if touch.has-hover : Rectangle {
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Theme.accent-text;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
 }
 
 export component SettingsModal inherits Rectangle {
@@ -116,6 +234,7 @@ export component SettingsModal inherits Rectangle {
     in-out property <int> overlay-font-family-index: 0;
     in-out property <int> overlay-font-style-index: 0;
     in-out property <bool> overlay-has-custom-preset: false;
+    in-out property <string> overlay-active-preset: "default";
     in-out property <string> overlay-preset-status: "";
 
     in property <string> app-version: "0.9.5";
@@ -497,100 +616,9 @@ export component SettingsModal inherits Rectangle {
                         if root.active-section == "overlay" : VerticalLayout {
                             spacing: Theme.space-12;
 
+                            // Part 1: Placement (where & whether the overlay appears)
                             SettingsGroup {
-                                CompactRow {
-                                    label: "Live Preview on Screen";
-                                    help: "Show the real floating pill and text box live while tuning these controls";
-                                    Toggle {
-                                        checked <=> root.overlay-preview-active;
-                                        accessible-name: "Live Preview on Screen";
-                                        toggled(v) => { root.overlay-preview-toggled(v); }
-                                    }
-                                }
-                            }
-
-                            SettingsGroup {
-                                HorizontalLayout {
-                                    alignment: space-between;
-                                    spacing: Theme.space-8;
-                                    VerticalLayout {
-                                        horizontal-stretch: 1;
-                                        spacing: 2px;
-                                        Text {
-                                            text: "Presets";
-                                            font-size: Theme.font-size-base;
-                                            font-weight: 500;
-                                            color: Theme.text;
-                                        }
-                                        Text {
-                                            text: "Switch style in one click, save your own preset, or reset to default";
-                                            font-size: Theme.font-size-sm;
-                                            color: Theme.text-muted;
-                                            wrap: word-wrap;
-                                        }
-                                    }
-                                    if root.overlay-preset-status != "" : Text {
-                                        text: root.overlay-preset-status;
-                                        font-size: Theme.font-size-xs;
-                                        font-weight: 600;
-                                        color: Theme.accent-text;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                                HorizontalLayout {
-                                    spacing: Theme.space-8;
-                                    Button {
-                                        horizontal-stretch: 1;
-                                        text: "Default";
-                                        kind: ButtonKind.outline;
-                                        clicked => { root.overlay-apply-preset("default"); }
-                                    }
-                                    Button {
-                                        horizontal-stretch: 1;
-                                        text: "Glass";
-                                        kind: ButtonKind.outline;
-                                        clicked => { root.overlay-apply-preset("glass"); }
-                                    }
-                                    Button {
-                                        horizontal-stretch: 1;
-                                        text: "Subtitles";
-                                        kind: ButtonKind.outline;
-                                        clicked => { root.overlay-apply-preset("subtitles"); }
-                                    }
-                                    Button {
-                                        horizontal-stretch: 1;
-                                        text: "Compact";
-                                        kind: ButtonKind.outline;
-                                        clicked => { root.overlay-apply-preset("compact"); }
-                                    }
-                                }
-                                HorizontalLayout {
-                                    spacing: Theme.space-8;
-                                    Button {
-                                        horizontal-stretch: 1;
-                                        text: "My Preset";
-                                        kind: root.overlay-has-custom-preset ? ButtonKind.accent : ButtonKind.outline;
-                                        enabled: root.overlay-has-custom-preset;
-                                        clicked => { root.overlay-apply-preset("custom"); }
-                                    }
-                                    Button {
-                                        horizontal-stretch: 1;
-                                        text: "Save Preset";
-                                        kind: ButtonKind.outline;
-                                        clicked => { root.overlay-save-custom-preset(); }
-                                    }
-                                    Button {
-                                        horizontal-stretch: 1;
-                                        text: "Reset to Default";
-                                        kind: ButtonKind.outline;
-                                        clicked => { root.overlay-reset-defaults(); }
-                                    }
-                                }
-                            }
-
-                            // --- PLACEMENT ---
-                            SettingsSubHeader { text: "PLACEMENT"; }
-                            SettingsGroup {
+                                title: "PLACEMENT";
                                 CompactRow {
                                     label: "Show Overlay";
                                     help: "Show floating pill while dictating";
@@ -625,62 +653,86 @@ export component SettingsModal inherits Rectangle {
                                 }
                             }
 
-                            // --- PILL SETTINGS ---
-                            SettingsSubHeader { text: "PILL"; }
+                            // Part 2: Live Preview & Visual Tweaking (Live Preview -> Presets -> Text Box -> Pill)
                             SettingsGroup {
+                                title: "LIVE PREVIEW & PRESETS";
+                                status-text: root.overlay-preset-status;
+
                                 CompactRow {
-                                    label: "Audio Level Indicator";
-                                    help: "Voice-reactive motion inside the pill";
+                                    label: "Live Preview on Screen";
+                                    help: "Show the real floating pill and text box live while tuning the controls below";
                                     Toggle {
-                                        checked <=> root.overlay-show-level;
-                                        accessible-name: "Audio Level Indicator";
-                                        toggled(v) => { root.overlay-show-level-toggled(v); }
+                                        checked <=> root.overlay-preview-active;
+                                        accessible-name: "Live Preview on Screen";
+                                        toggled(v) => { root.overlay-preview-toggled(v); }
                                     }
                                 }
+
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
-                                CompactRow {
-                                    label: "Show Pill Controls";
-                                    help: "Hover the pill for cancel, language, and Batch/Live controls";
-                                    Toggle {
-                                        checked <=> root.overlay-controls-enabled;
-                                        accessible-name: "Show Pill Controls";
-                                        toggled(v) => { root.overlay-controls-enabled-toggled(v); }
+
+                                VerticalLayout {
+                                    spacing: 2px;
+                                    Text {
+                                        text: "Presets";
+                                        font-size: Theme.font-size-base;
+                                        font-weight: 500;
+                                        color: Theme.text;
+                                    }
+                                    Text {
+                                        text: "Switch style in one click, save your own preset, or reset to default";
+                                        font-size: Theme.font-size-sm;
+                                        color: Theme.text-muted;
+                                        wrap: word-wrap;
                                     }
                                 }
-                                Rectangle { height: 1px; background: Theme.border-subtle; }
-                                CompactRow {
-                                    label: "Pin Pill Controls Open";
-                                    help: "Keep the control bar visible below the pill without hovering";
-                                    Toggle {
-                                        checked <=> root.overlay-controls-pinned;
-                                        accessible-name: "Pin Pill Controls Open";
-                                        toggled(v) => { root.overlay-controls-pinned-toggled(v); }
+                                HorizontalLayout {
+                                    spacing: Theme.space-8;
+                                    PresetButton {
+                                        text: "Default";
+                                        active: root.overlay-active-preset == "default";
+                                        clicked => { root.overlay-apply-preset("default"); }
+                                    }
+                                    PresetButton {
+                                        text: "Glass";
+                                        active: root.overlay-active-preset == "glass";
+                                        clicked => { root.overlay-apply-preset("glass"); }
+                                    }
+                                    PresetButton {
+                                        text: "Subtitles";
+                                        active: root.overlay-active-preset == "subtitles";
+                                        clicked => { root.overlay-apply-preset("subtitles"); }
+                                    }
+                                    PresetButton {
+                                        text: "Compact";
+                                        active: root.overlay-active-preset == "compact";
+                                        clicked => { root.overlay-apply-preset("compact"); }
                                     }
                                 }
-                                Rectangle { height: 1px; background: Theme.border-subtle; }
-                                Slider {
-                                    label: "Pill Size";
-                                    value-text: root.overlay-pill-scale-pct + "%";
-                                    value <=> root.overlay-pill-scale-pct;
-                                    minimum: 60;
-                                    maximum: 140;
-                                    step: 10;
-                                    edited(v) => { root.overlay-pill-scale-changed(v); }
-                                }
-                                Slider {
-                                    label: "Pill See-Through";
-                                    value-text: root.overlay-see-through-pct + "%";
-                                    value <=> root.overlay-see-through-pct;
-                                    minimum: 0;
-                                    maximum: 70;
-                                    step: 5;
-                                    edited(v) => { root.overlay-see-through-changed(v); }
+                                HorizontalLayout {
+                                    spacing: Theme.space-8;
+                                    PresetButton {
+                                        text: "My Preset";
+                                        active: root.overlay-active-preset == "custom";
+                                        enabled: root.overlay-has-custom-preset;
+                                        clicked => { root.overlay-apply-preset("custom"); }
+                                    }
+                                    Button {
+                                        horizontal-stretch: 1;
+                                        text: "Save Preset";
+                                        kind: ButtonKind.outline;
+                                        clicked => { root.overlay-save-custom-preset(); }
+                                    }
+                                    Button {
+                                        horizontal-stretch: 1;
+                                        text: "Reset to Default";
+                                        kind: ButtonKind.outline;
+                                        clicked => { root.overlay-reset-defaults(); }
+                                    }
                                 }
                             }
 
-                            // --- TEXT BOX SETTINGS ---
-                            SettingsSubHeader { text: "TEXT BOX"; }
                             SettingsGroup {
+                                title: "TEXT BOX";
                                 CompactRow {
                                     label: "Live Text Preview";
                                     help: "Show the live transcript box next to the pill (real-time on GPU)";
@@ -739,6 +791,58 @@ export component SettingsModal inherits Rectangle {
                                         accessible-name: "Text Style";
                                         picked(i) => { root.overlay-font-style-changed(i); }
                                     }
+                                }
+                            }
+
+                            SettingsGroup {
+                                title: "PILL";
+                                CompactRow {
+                                    label: "Audio Level Indicator";
+                                    help: "Voice-reactive motion inside the pill";
+                                    Toggle {
+                                        checked <=> root.overlay-show-level;
+                                        accessible-name: "Audio Level Indicator";
+                                        toggled(v) => { root.overlay-show-level-toggled(v); }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: Theme.border-subtle; }
+                                CompactRow {
+                                    label: "Show Pill Controls";
+                                    help: "Hover the pill for cancel, language, and Batch/Live controls";
+                                    Toggle {
+                                        checked <=> root.overlay-controls-enabled;
+                                        accessible-name: "Show Pill Controls";
+                                        toggled(v) => { root.overlay-controls-enabled-toggled(v); }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: Theme.border-subtle; }
+                                CompactRow {
+                                    label: "Pin Pill Controls Open";
+                                    help: "Keep the control bar visible below the pill without hovering";
+                                    Toggle {
+                                        checked <=> root.overlay-controls-pinned;
+                                        accessible-name: "Pin Pill Controls Open";
+                                        toggled(v) => { root.overlay-controls-pinned-toggled(v); }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: Theme.border-subtle; }
+                                Slider {
+                                    label: "Pill Size";
+                                    value-text: root.overlay-pill-scale-pct + "%";
+                                    value <=> root.overlay-pill-scale-pct;
+                                    minimum: 60;
+                                    maximum: 140;
+                                    step: 10;
+                                    edited(v) => { root.overlay-pill-scale-changed(v); }
+                                }
+                                Slider {
+                                    label: "Pill See-Through";
+                                    value-text: root.overlay-see-through-pct + "%";
+                                    value <=> root.overlay-see-through-pct;
+                                    minimum: 0;
+                                    maximum: 70;
+                                    step: 5;
+                                    edited(v) => { root.overlay-see-through-changed(v); }
                                 }
                             }
                         }
@@ -941,12 +1045,30 @@ export component SettingsModal inherits Rectangle {
                                         text: "Version";
                                         font-size: Theme.font-size-sm;
                                         color: Theme.text-muted;
+                                        vertical-alignment: center;
                                     }
-                                    Text {
-                                        text: root.app-version;
+                                    ver-link := LinkButton {
+                                        text: root.app-version + " ↗";
                                         font-size: Theme.font-size-sm;
                                         font-weight: 600;
-                                        color: Theme.text;
+                                        padding-y: 2px;
+                                        accessible-name: "Version " + root.app-version + " changelog";
+                                        changed has-hover => {
+                                            if (self.has-hover) {
+                                                HoverTooltip.text = "View changelog on eqho.damt.xyz";
+                                                HoverTooltip.anchor-x = ver-link.absolute-position.x;
+                                                HoverTooltip.anchor-y = ver-link.absolute-position.y;
+                                                HoverTooltip.anchor-w = ver-link.width;
+                                                HoverTooltip.anchor-h = ver-link.height;
+                                                HoverTooltip.visible = true;
+                                            } else if (HoverTooltip.text == "View changelog on eqho.damt.xyz") {
+                                                HoverTooltip.visible = false;
+                                            }
+                                        }
+                                        clicked => {
+                                            HoverTooltip.visible = false;
+                                            root.open-url("https://eqho.damt.xyz/changelog/");
+                                        }
                                     }
                                 }
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
@@ -992,11 +1114,13 @@ export component SettingsModal inherits Rectangle {
                                         text: "Author";
                                         font-size: Theme.font-size-sm;
                                         color: Theme.text-muted;
+                                        vertical-alignment: center;
                                     }
-                                    Text {
+                                    LinkButton {
                                         text: "damt.xyz";
                                         font-size: Theme.font-size-sm;
-                                        color: Theme.text;
+                                        padding-y: 2px;
+                                        clicked => { root.open-url("https://damt.xyz"); }
                                     }
                                 }
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
@@ -1009,10 +1133,47 @@ export component SettingsModal inherits Rectangle {
                                         vertical-alignment: center;
                                     }
                                     LinkButton {
-                                        text: "damt.xyz";
+                                        text: "eqho.damt.xyz";
                                         font-size: Theme.font-size-sm;
                                         padding-y: 2px;
-                                        clicked => { root.open-url("https://damt.xyz"); }
+                                        clicked => { root.open-url("https://eqho.damt.xyz/"); }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: Theme.border-subtle; }
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    spacing: Theme.space-8;
+                                    Text {
+                                        text: "Legal";
+                                        font-size: Theme.font-size-sm;
+                                        color: Theme.text-muted;
+                                        vertical-alignment: center;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: end;
+                                        LinkButton {
+                                            text: "Privacy Policy";
+                                            font-size: Theme.font-size-sm;
+                                            padding-y: 2px;
+                                            clicked => { root.open-url("https://eqho.damt.xyz/privacy/"); }
+                                        }
+                                        Text {
+                                            text: "·";
+                                            font-size: Theme.font-size-sm;
+                                            color: Theme.text-subtle;
+                                            vertical-alignment: center;
+                                        }
+                                        LinkButton {
+                                            text: root.store-build ? "Terms of Use" : "License & Terms";
+                                            font-size: Theme.font-size-sm;
+                                            padding-y: 2px;
+                                            clicked => {
+                                                root.open-url(root.store-build
+                                                    ? "https://www.microsoft.com/legal/terms-of-use"
+                                                    : "https://www.gnu.org/licenses/agpl-3.0.en.html");
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1034,11 +1195,70 @@ export component SettingsModal inherits Rectangle {
 
                             Text {
                                 text: root.store-build
-                                    ? root.made-with-slint-label + " · Powered by whisper.cpp · Phosphor Icons · Rust"
-                                    : "Powered by whisper.cpp · Slint · Phosphor Icons · Rust";
+                                    ? "Licensed via Microsoft Store Standard Application License Terms. Dictation runs locally on your PC — review text before sending."
+                                    : "Free open-source software under GNU AGPL-3.0, provided as-is. Dictation runs locally on your PC — review text before sending.";
                                 font-size: Theme.font-size-xs;
                                 color: Theme.text-subtle;
                                 wrap: word-wrap;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 5px;
+                                alignment: start;
+                                if root.store-build : SubtleLink {
+                                    text: root.made-with-slint-label;
+                                    clicked => { root.open-url("https://slint.dev"); }
+                                }
+                                if root.store-build : Text {
+                                    text: "·";
+                                    font-size: Theme.font-size-xs;
+                                    color: Theme.text-subtle;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: "Powered by";
+                                    font-size: Theme.font-size-xs;
+                                    color: Theme.text-subtle;
+                                    vertical-alignment: center;
+                                }
+                                SubtleLink {
+                                    text: "whisper.cpp";
+                                    clicked => {
+                                        root.open-url(root.store-build
+                                            ? "https://ggml.ai"
+                                            : "https://github.com/ggml-org/whisper.cpp");
+                                    }
+                                }
+                                if !root.store-build : Text {
+                                    text: "·";
+                                    font-size: Theme.font-size-xs;
+                                    color: Theme.text-subtle;
+                                    vertical-alignment: center;
+                                }
+                                if !root.store-build : SubtleLink {
+                                    text: "Slint";
+                                    clicked => { root.open-url("https://slint.dev"); }
+                                }
+                                Text {
+                                    text: "·";
+                                    font-size: Theme.font-size-xs;
+                                    color: Theme.text-subtle;
+                                    vertical-alignment: center;
+                                }
+                                SubtleLink {
+                                    text: "Phosphor Icons";
+                                    clicked => { root.open-url("https://phosphoricons.com"); }
+                                }
+                                Text {
+                                    text: "·";
+                                    font-size: Theme.font-size-xs;
+                                    color: Theme.text-subtle;
+                                    vertical-alignment: center;
+                                }
+                                SubtleLink {
+                                    text: "Rust";
+                                    clicked => { root.open-url("https://www.rust-lang.org"); }
+                                }
                             }
                         }
                     }

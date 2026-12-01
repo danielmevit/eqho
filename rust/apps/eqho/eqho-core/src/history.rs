@@ -222,6 +222,59 @@ impl TranscriptHistory {
         self.write_locked(&entries)
     }
 
+    /// Clear `paste_failed` on the active entry identified by its `ts_key` (formatted `"{:.6}"`
+    /// or exact timestamp string) once the user copies or recovers it.
+    /// Returns `Ok(true)` if an entry was updated and persisted.
+    pub fn clear_paste_failed_by_key(&self, ts_key: &str) -> Result<bool, HistoryError> {
+        let key = ts_key.trim();
+        if key.is_empty() {
+            return Ok(false);
+        }
+        let parsed = key.parse::<f64>().ok();
+        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut entries = self.read_locked();
+        let mut changed = false;
+        for e in &mut entries {
+            if e.deleted_at.is_none() && e.paste_failed {
+                let matches = format!("{:.6}", e.ts) == key
+                    || parsed.is_some_and(|t| (e.ts - t).abs() < 1e-5);
+                if matches {
+                    e.paste_failed = false;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.write_locked(&entries)?;
+        }
+        Ok(changed)
+    }
+
+    /// Clear `paste_failed` on the newest active failed-paste entry matching `text`
+    /// (exact trimmed match, or suffix match for Live-mode unpasted tail recovery).
+    /// Returns `Ok(true)` if an entry was updated and persisted.
+    pub fn clear_paste_failed_matching_text(&self, text: &str) -> Result<bool, HistoryError> {
+        let needle = text.trim();
+        if needle.is_empty() {
+            return Ok(false);
+        }
+        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut entries = self.read_locked();
+        let idx = entries.iter().rposition(|e| {
+            if e.deleted_at.is_some() || !e.paste_failed {
+                return false;
+            }
+            let hay = e.text.trim();
+            hay == needle || hay.ends_with(needle)
+        });
+        let Some(i) = idx else {
+            return Ok(false);
+        };
+        entries[i].paste_failed = false;
+        self.write_locked(&entries)?;
+        Ok(true)
+    }
+
     /// Permanently remove all trashed entries while leaving active History untouched.
     pub fn empty_trash(&self) -> Result<(), HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -549,6 +602,50 @@ mod tests {
         assert_eq!(hist.read_trash().len(), 3);
         hist.empty_trash().unwrap();
         assert!(hist.read_trash().is_empty());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn clear_paste_failed_by_key_and_matching_text_persists() {
+        let dir = temp_dir("clear_paste_failed");
+        let path = dir.join("history.jsonl");
+        let hist = TranscriptHistory::with_default_cap(&path);
+
+        hist.append_failed_paste("First batch dictation", 1.5, "distil-large-v3", "en")
+            .unwrap();
+        hist.append_failed_paste(
+            "Already pasted part. Unpasted tail after click away.",
+            3.0,
+            "distil-large-v3",
+            "en",
+        )
+        .unwrap();
+
+        let initial = hist.read_all();
+        assert_eq!(initial.len(), 2);
+        assert!(initial.iter().all(|e| e.paste_failed));
+
+        assert!(
+            hist.clear_paste_failed_matching_text("Unpasted tail after click away.")
+                .unwrap()
+        );
+        assert!(
+            !hist
+                .clear_paste_failed_matching_text("Unpasted tail after click away.")
+                .unwrap()
+        );
+
+        let after_tail = hist.read_all();
+        assert!(!after_tail[0].paste_failed);
+        assert!(after_tail[1].paste_failed);
+
+        let key = format!("{:.6}", after_tail[1].ts);
+        assert!(hist.clear_paste_failed_by_key(&key).unwrap());
+        assert!(!hist.clear_paste_failed_by_key(&key).unwrap());
+
+        let final_entries = hist.read_all();
+        assert!(final_entries.iter().all(|e| !e.paste_failed));
 
         let _ = fs::remove_dir_all(&dir);
     }

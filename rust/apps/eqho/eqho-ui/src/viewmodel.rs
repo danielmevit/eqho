@@ -10,8 +10,9 @@ use eqho_core::modelpick::{
 use eqho_core::modelstore::{MODELS, model_info};
 use eqho_core::settings::{
     HISTORY_TRASH_OPTIONS, LANGUAGE_TIERS, OVERLAY_FONT_FAMILIES, OVERLAY_FONT_STYLES,
-    OVERLAY_MONITORS, OVERLAY_POSITIONS, Settings, VOLUME_DUCK_OPTIONS, is_english_only_model,
-    normalize_overlay_font_family, normalize_overlay_font_style, supported_language_name,
+    OVERLAY_MONITORS, OVERLAY_POSITIONS, OverlayPreset, Settings, VOLUME_DUCK_OPTIONS,
+    is_english_only_model, normalize_overlay_font_family, normalize_overlay_font_style,
+    supported_language_name,
 };
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -604,6 +605,37 @@ pub fn overlay_font_style_key(idx: i32) -> &'static str {
         .unwrap_or("regular")
 }
 
+fn overlay_visual_matches(settings: &Settings, preset: &OverlayPreset) -> bool {
+    (settings.overlay_pill_scale - preset.overlay_pill_scale).abs() < 0.005
+        && (settings.overlay_opacity - preset.overlay_opacity).abs() < 0.005
+        && (settings.overlay_panel_opacity - preset.overlay_panel_opacity).abs() < 0.005
+        && settings.overlay_panel_blur == preset.overlay_panel_blur
+        && settings.overlay_font_size == preset.overlay_font_size
+        && normalize_overlay_font_family(&settings.overlay_font_family)
+            == normalize_overlay_font_family(&preset.overlay_font_family)
+        && normalize_overlay_font_style(&settings.overlay_font_style)
+            == normalize_overlay_font_style(&preset.overlay_font_style)
+}
+
+/// Detect which overlay preset (`"default"`, `"glass"`, `"subtitles"`, `"compact"`, `"custom"`,
+/// or `""` when manually customized) matches the current visual overlay settings.
+#[must_use]
+pub fn detect_active_overlay_preset(settings: &Settings) -> &'static str {
+    for key in ["default", "glass", "subtitles", "compact"] {
+        if let Some(preset) = OverlayPreset::builtin(key)
+            && overlay_visual_matches(settings, &preset)
+        {
+            return key;
+        }
+    }
+    if let Some(custom) = settings.overlay_custom_preset.as_ref()
+        && overlay_visual_matches(settings, custom)
+    {
+        return "custom";
+    }
+    ""
+}
+
 /// Sync all Overlay Settings modal controls on `DashboardWindow` from `Settings`.
 pub fn sync_overlay_settings_to_window(window: &DashboardWindow, settings: &Settings) {
     window.set_overlay_enabled(settings.overlay_enabled);
@@ -623,6 +655,7 @@ pub fn sync_overlay_settings_to_window(window: &DashboardWindow, settings: &Sett
     window.set_overlay_font_family_index(overlay_font_family_index(&settings.overlay_font_family));
     window.set_overlay_font_style_index(overlay_font_style_index(&settings.overlay_font_style));
     window.set_overlay_has_custom_preset(settings.overlay_custom_preset.is_some());
+    window.set_overlay_active_preset(detect_active_overlay_preset(settings).into());
 }
 
 pub fn volume_duck_index(opt: &str) -> i32 {
@@ -1049,5 +1082,26 @@ mod tests {
         );
         assert!(summary.contains("8 CPU threads"));
         assert!(summary.contains("23 GB RAM"));
+    }
+
+    #[test]
+    fn detect_active_overlay_preset_tracks_builtins_custom_and_tweaked() {
+        let mut s = Settings::default();
+        assert_eq!(detect_active_overlay_preset(&s), "default");
+
+        assert!(s.apply_builtin_overlay_preset("glass"));
+        assert_eq!(detect_active_overlay_preset(&s), "glass");
+
+        assert!(s.apply_builtin_overlay_preset("subtitles"));
+        assert_eq!(detect_active_overlay_preset(&s), "subtitles");
+
+        assert!(s.apply_builtin_overlay_preset("compact"));
+        assert_eq!(detect_active_overlay_preset(&s), "compact");
+
+        s.overlay_font_size = 21;
+        assert_eq!(detect_active_overlay_preset(&s), "");
+
+        s.save_custom_overlay_preset();
+        assert_eq!(detect_active_overlay_preset(&s), "custom");
     }
 }

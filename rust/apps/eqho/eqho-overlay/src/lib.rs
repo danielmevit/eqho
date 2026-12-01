@@ -7,6 +7,8 @@
 mod canvas;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg_attr(not(windows), allow(dead_code))]
+pub mod liquid_glass;
 #[cfg(target_os = "macos")]
 mod macos;
 pub mod pure;

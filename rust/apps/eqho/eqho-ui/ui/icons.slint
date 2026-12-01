@@ -58,16 +58,22 @@ export component TooltipOverlay inherits Rectangle {
     in property <length> viewport-width: 940px;
     in property <length> viewport-height: 560px;
 
-    property <length> tip-w: tip-txt.preferred-width + 18px;
-    property <length> tip-h: tip-txt.preferred-height + 9px;
+    property <length> gap: 7px * Theme.scale;
+    property <length> tip-w: tip-txt.preferred-width + 18px * Theme.scale;
+    property <length> tip-h: tip-txt.preferred-height + 9px * Theme.scale;
     property <length> raw-x: HoverTooltip.anchor-x + (HoverTooltip.anchor-w - self.tip-w) / 2;
-    property <bool> flip-up: HoverTooltip.anchor-y + HoverTooltip.anchor-h + 7px + self.tip-h > root.viewport-height - 6px;
+    // Smart placement: TopBar icons open below the header; content-area icons open above so
+    // tooltips never cover card subtitles or body text underneath, flipping down near the top edge.
+    property <bool> in-topbar: HoverTooltip.anchor-y < 54px * Theme.scale;
+    property <bool> fits-above: HoverTooltip.anchor-y - self.tip-h - self.gap >= 8px;
+    property <bool> fits-below: HoverTooltip.anchor-y + HoverTooltip.anchor-h + self.gap + self.tip-h <= root.viewport-height - 6px;
+    property <bool> show-above: (!self.in-topbar && self.fits-above) || (!self.fits-below && self.fits-above);
 
     visible: HoverTooltip.visible && HoverTooltip.text != "";
     x: Math.clamp(self.raw-x, 8px, Math.max(8px, root.viewport-width - self.tip-w - 8px));
-    y: self.flip-up
-        ? Math.max(6px, HoverTooltip.anchor-y - self.tip-h - 7px)
-        : HoverTooltip.anchor-y + HoverTooltip.anchor-h + 7px;
+    y: self.show-above
+        ? Math.max(6px, HoverTooltip.anchor-y - self.tip-h - self.gap)
+        : Math.min(Math.max(6px, root.viewport-height - self.tip-h - 6px), HoverTooltip.anchor-y + HoverTooltip.anchor-h + self.gap);
     width: self.tip-w;
     height: self.tip-h;
     border-radius: 7px;
