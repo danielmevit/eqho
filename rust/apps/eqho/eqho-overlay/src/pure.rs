@@ -44,6 +44,8 @@ pub struct OverlayConfig {
     pub font_size: i32,
     pub font_family: String,
     pub font_style: String,
+    /// Subtitle readability treatment (`"none"`, `"outline"`, `"box"`, `"shadow"`).
+    pub subtitle_style: String,
     pub show_level: bool,
     pub dark_theme: bool,
     pub controls_enabled: bool,
@@ -63,10 +65,11 @@ impl Default for OverlayConfig {
             pill_scale: 0.8,
             pill_opacity: 0.95,
             panel_opacity: 0.65,
-            panel_blur: 45,
+            panel_blur: eqho_core::settings::DEFAULT_OVERLAY_PANEL_BLUR as u8,
             font_size: 14,
             font_family: "segoe".to_owned(),
             font_style: "regular".to_owned(),
+            subtitle_style: "none".to_owned(),
             show_level: true,
             dark_theme: true,
             controls_enabled: true,
@@ -123,6 +126,10 @@ impl OverlayConfig {
             .to_owned(),
             font_style: eqho_core::settings::normalize_overlay_font_style(
                 &settings.overlay_font_style,
+            )
+            .to_owned(),
+            subtitle_style: eqho_core::settings::normalize_overlay_subtitle_style(
+                &settings.overlay_subtitle_style,
             )
             .to_owned(),
             show_level: settings.overlay_show_level,

@@ -5,6 +5,9 @@ export struct ModelCardItem {
     name: string,
     detail: string,
     recommendation: string,
+    quality_tier: string,
+    is_gpu_model: bool,
+    hardware_tooltip: string,
     is_english_only: bool,
     is_selected: bool,
     is_cached: bool,
@@ -14,6 +17,12 @@ export struct ModelCardItem {
     progress: float,
     status_text: string,
     download_detail: string,
+}
+
+export struct QualityOption {
+    label: string,
+    is_recommended: bool,
+    is_cached: bool,
 }
 
 export struct HistoryRowItem {

@@ -233,6 +233,7 @@ export component SettingsModal inherits Rectangle {
     in-out property <int> overlay-font-size: 14;
     in-out property <int> overlay-font-family-index: 0;
     in-out property <int> overlay-font-style-index: 0;
+    in-out property <int> overlay-subtitle-style-index: -1;
     in-out property <bool> overlay-has-custom-preset: false;
     in-out property <string> overlay-active-preset: "default";
     in-out property <string> overlay-preset-status: "";
@@ -276,6 +277,7 @@ export component SettingsModal inherits Rectangle {
     callback overlay-font-size-changed(int);
     callback overlay-font-family-selected(int);
     callback overlay-font-style-changed(int);
+    callback overlay-subtitle-style-changed(int);
     callback overlay-apply-preset(string);
     callback overlay-save-custom-preset();
     callback overlay-reset-defaults();
@@ -727,6 +729,20 @@ export component SettingsModal inherits Rectangle {
                                         text: "Reset to Default";
                                         kind: ButtonKind.outline;
                                         clicked => { root.overlay-reset-defaults(); }
+                                    }
+                                }
+                                if root.overlay-subtitle-style-index >= 0 : VerticalLayout {
+                                    spacing: Theme.space-8;
+                                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                                    StackedSettingRow {
+                                        label: "Subtitle Style";
+                                        help: "Choose how live subtitles stand out over any app or video";
+                                        TabList {
+                                            items: ["Outline", "Caption Box", "Drop Shadow"];
+                                            selected <=> root.overlay-subtitle-style-index;
+                                            accessible-name: "Subtitle Style";
+                                            picked(i) => { root.overlay-subtitle-style-changed(i); }
+                                        }
                                     }
                                 }
                             }

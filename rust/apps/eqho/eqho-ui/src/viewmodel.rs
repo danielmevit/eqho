@@ -12,13 +12,14 @@ use eqho_core::settings::{
     HISTORY_TRASH_OPTIONS, LANGUAGE_TIERS, OVERLAY_FONT_FAMILIES, OVERLAY_FONT_STYLES,
     OVERLAY_MONITORS, OVERLAY_POSITIONS, OverlayPreset, Settings, VOLUME_DUCK_OPTIONS,
     is_english_only_model, normalize_overlay_font_family, normalize_overlay_font_style,
-    supported_language_name,
+    normalize_overlay_subtitle_style, supported_language_name,
 };
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::flags::flag_image_for_language;
 use crate::{
-    DashboardWindow, HistoryRowItem, LanguageOption, ModelCardItem, OnboardingModelOption, Theme,
+    DashboardWindow, HistoryRowItem, LanguageOption, ModelCardItem, OnboardingModelOption,
+    QualityOption, Theme,
 };
 
 const UI_SCALE_LEVELS: [f64; 5] = [1.0, 1.25, 1.5, 1.75, 2.0];
@@ -75,19 +76,53 @@ pub fn quality_tier_index_for_model(lang: &str, model_key: &str) -> i32 {
     }
 }
 
+/// Return the General Quality tier label (`"Fast"`, `"Balanced"`, `"High"`, `"Best"`) linked to
+/// `model_key`, or `""` for extra/specialty models outside the 4-tier Quality selector.
+#[must_use]
+pub fn model_quality_tier(model_key: &str) -> &'static str {
+    match model_key {
+        "small.en-q5" | "base-q5" => "Fast",
+        "distil-small.en" | "small-q5" => "Balanced",
+        "distil-medium.en" | "large-v3-turbo-q5" => "High",
+        "distil-large-v3" | "large-v3-turbo" => "Best",
+        _ => "",
+    }
+}
+
+/// Classify a speech model into GPU-first (`true`) vs CPU-friendly (`false`) along with a plain
+/// hover explanation for the Models tab hardware icon.
+#[must_use]
+pub fn model_hardware_meta(model_key: &str) -> (bool, &'static str) {
+    match model_key {
+        "distil-large-v3" => (true, "GPU model — fastest on a 6 GB+ dedicated graphics card"),
+        "distil-medium.en" => (true, "GPU model — smooth on a 4 GB+ dedicated graphics card"),
+        "large-v3-turbo" => (true, "GPU model — fastest on a 6 GB+ dedicated graphics card"),
+        "large-v3-turbo-q5" => (true, "GPU model — compact quantized fit for 4 GB+ GPUs"),
+        "medium" => (true, "GPU model — classic full-precision Whisper Medium"),
+        "large-v3" => (true, "GPU model — largest Whisper model (8 GB+ VRAM recommended)"),
+        "distil-small.en" => (false, "CPU model — runs smoothly on processor or GPU"),
+        "small.en-q5" => (false, "CPU model — quantized English tuned for fast processor speed"),
+        "small-q5" => (false, "CPU model — quantized multilingual tuned for fast CPU speed"),
+        "base-q5" => (false, "CPU model — ultra-lightweight for any laptop or older CPU"),
+        "small" => (false, "CPU model — standard full-precision multilingual"),
+        "base" => (false, "CPU model — lightweight standard multilingual"),
+        "tiny" => (false, "CPU model — smallest, fastest multilingual model"),
+        _ => (false, "CPU model — runs on standard processors"),
+    }
+}
+
 /// View-model state for the General tab's language-linked Quality dropdown & inline download status.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QualityPickerState {
-    pub options: Vec<String>,
+    pub options: Vec<QualityOption>,
     pub current_index: i32,
     pub detail_text: String,
-    pub is_recommended: bool,
     pub is_downloading: bool,
     pub download_progress: f32,
     pub has_error: bool,
 }
 
-/// Build the General tab Quality dropdown labels, selection index, and contextual status line
+/// Build the General tab Quality dropdown items, selection index, and compact model caption
 /// synchronized with the current language, active model, cached files, and download state.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
@@ -109,15 +144,17 @@ pub fn build_quality_picker_state(
         recommend_multilingual_model_for_specs(specs)
     };
 
-    let options: Vec<String> = tiers
+    let options: Vec<QualityOption> = tiers
         .iter()
         .map(|&(key, tier_name, _)| {
             let size = model_info(key)
                 .map(|m| model_size_label(m.size_mb))
                 .unwrap_or_default();
-            let rec_tag = if key == recommended { "  ·  Recommended" } else { "" };
-            let cached_tag = if cached_keys.contains(&key) { "  ✓" } else { "" };
-            format!("{tier_name}  ·  {size}{rec_tag}{cached_tag}")
+            QualityOption {
+                label: format!("{tier_name} · {size}").into(),
+                is_recommended: key == recommended,
+                is_cached: cached_keys.contains(&key),
+            }
         })
         .collect();
 
@@ -137,10 +174,8 @@ pub fn build_quality_picker_state(
         (idx, tiers[idx as usize].0)
     };
 
-    let tier_desc = tiers[current_index as usize].2;
     let is_downloading = active_tier_download.is_some();
     let has_error = !is_downloading && active_tier_error.is_some();
-    let is_recommended = shown_key == recommended;
 
     let detail_text = if is_downloading {
         let name = model_short_name(shown_key);
@@ -157,25 +192,19 @@ pub fn build_quality_picker_state(
     } else if loading_key == Some(selected_key) {
         format!("Loading {}…", model_short_name(selected_key))
     } else if tiers.iter().any(|(k, _, _)| *k == selected_key) {
-        let status = if cached_keys.contains(&selected_key) {
-            "Ready"
+        if cached_keys.contains(&selected_key) {
+            format!("Using {}", model_short_name(selected_key))
         } else {
-            "Downloads on select"
-        };
-        format!("{tier_desc} · {} ({status})", model_short_name(selected_key))
+            format!("{} · downloads on select", model_short_name(selected_key))
+        }
     } else {
-        // User selected a model from the other category (e.g. Tiny or cross-language model).
-        format!(
-            "Active: {} · Pick a level above to switch",
-            model_short_name(selected_key)
-        )
+        format!("Using {}", model_short_name(selected_key))
     };
 
     QualityPickerState {
         options,
         current_index,
         detail_text,
-        is_recommended,
         is_downloading,
         download_progress: if is_downloading {
             download_progress.clamp(0.0, 1.0)
@@ -211,11 +240,9 @@ pub fn sync_quality_picker_to_window(
         error_key,
         specs,
     );
-    let opts: Vec<slint::SharedString> = q.options.into_iter().map(Into::into).collect();
-    window.set_quality_options(ModelRc::new(VecModel::from(opts)));
+    window.set_quality_options(ModelRc::new(VecModel::from(q.options)));
     window.set_quality_index(q.current_index);
     window.set_quality_detail(q.detail_text.into());
-    window.set_quality_is_recommended(q.is_recommended);
     window.set_quality_downloading(q.is_downloading);
     window.set_quality_download_progress(q.download_progress);
     window.set_quality_has_error(q.has_error);
@@ -336,8 +363,11 @@ pub fn build_model_cards_for_specs(
             } else {
                 "Multilingual"
             };
+            let quality_tier = model_quality_tier(m.key);
+            let (is_gpu_model, hardware_tooltip) = model_hardware_meta(m.key);
             let detail = if m.quantized {
-                format!("{lang_kind} · {} · Q5 CPU-fast", model_size_label(m.size_mb))
+                let q_tag = if is_gpu_model { "Q5 quantized" } else { "Q5 CPU-fast" };
+                format!("{lang_kind} · {} · {q_tag}", model_size_label(m.size_mb))
             } else {
                 format!("{lang_kind} · {}", model_size_label(m.size_mb))
             };
@@ -358,6 +388,9 @@ pub fn build_model_cards_for_specs(
                 name: model_short_name(m.key).into(),
                 detail: detail.into(),
                 recommendation: recommendation.into(),
+                quality_tier: quality_tier.into(),
+                is_gpu_model,
+                hardware_tooltip: hardware_tooltip.into(),
                 is_english_only: m.english_only,
                 is_selected,
                 is_cached,
@@ -398,9 +431,13 @@ pub fn build_model_cards(
     )
 }
 
-/// Split model cards into `(english_optimized, multilingual)` preserving order.
+/// Split model cards into `(english_optimized, multilingual)`, ordering GPU models first and CPU
+/// models second (with linked Quality-tier models first inside each hardware group).
 pub fn split_model_cards(cards: Vec<ModelCardItem>) -> (Vec<ModelCardItem>, Vec<ModelCardItem>) {
-    cards.into_iter().partition(|c| c.is_english_only)
+    let (mut en, mut ml): (Vec<_>, Vec<_>) = cards.into_iter().partition(|c| c.is_english_only);
+    en.sort_by_key(|c| (!c.is_gpu_model, c.quality_tier.is_empty()));
+    ml.sort_by_key(|c| (!c.is_gpu_model, c.quality_tier.is_empty()));
+    (en, ml)
 }
 
 /// Format a Unix epoch timestamp (seconds) as `YYYY-MM-DD HH:MM` in UTC.
@@ -802,7 +839,37 @@ pub fn overlay_font_style_key(idx: i32) -> &'static str {
         .unwrap_or("regular")
 }
 
+/// Map `Settings::overlay_subtitle_style` to the 3-segment UI tab index (`0` = Outline,
+/// `1` = Caption Box, `2` = Drop Shadow) or `-1` when Subtitle Style is inactive (`"none"`).
+#[must_use]
+pub fn overlay_subtitle_style_index(style: &str) -> i32 {
+    match normalize_overlay_subtitle_style(style) {
+        "outline" => 0,
+        "box" => 1,
+        "shadow" => 2,
+        _ => -1,
+    }
+}
+
+/// Map the 3-segment Subtitle Style tab index back to a `Settings::overlay_subtitle_style` key.
+#[must_use]
+pub fn overlay_subtitle_style_key(idx: i32) -> &'static str {
+    match idx {
+        0 => "outline",
+        1 => "box",
+        2 => "shadow",
+        _ => "none",
+    }
+}
+
 fn overlay_visual_matches(settings: &Settings, preset: &OverlayPreset) -> bool {
+    let s_sub = normalize_overlay_subtitle_style(&settings.overlay_subtitle_style);
+    let p_sub = normalize_overlay_subtitle_style(&preset.overlay_subtitle_style);
+    let subtitle_ok = if p_sub == "none" {
+        s_sub == "none"
+    } else {
+        s_sub != "none"
+    };
     (settings.overlay_pill_scale - preset.overlay_pill_scale).abs() < 0.005
         && (settings.overlay_opacity - preset.overlay_opacity).abs() < 0.005
         && (settings.overlay_panel_opacity - preset.overlay_panel_opacity).abs() < 0.005
@@ -812,6 +879,7 @@ fn overlay_visual_matches(settings: &Settings, preset: &OverlayPreset) -> bool {
             == normalize_overlay_font_family(&preset.overlay_font_family)
         && normalize_overlay_font_style(&settings.overlay_font_style)
             == normalize_overlay_font_style(&preset.overlay_font_style)
+        && subtitle_ok
 }
 
 /// Detect which overlay preset (`"default"`, `"glass"`, `"subtitles"`, `"compact"`, `"custom"`,
@@ -851,6 +919,9 @@ pub fn sync_overlay_settings_to_window(window: &DashboardWindow, settings: &Sett
     window.set_overlay_font_size(settings.overlay_font_size);
     window.set_overlay_font_family_index(overlay_font_family_index(&settings.overlay_font_family));
     window.set_overlay_font_style_index(overlay_font_style_index(&settings.overlay_font_style));
+    window.set_overlay_subtitle_style_index(overlay_subtitle_style_index(
+        &settings.overlay_subtitle_style,
+    ));
     window.set_overlay_has_custom_preset(settings.overlay_custom_preset.is_some());
     window.set_overlay_active_preset(detect_active_overlay_preset(settings).into());
 }
@@ -1291,9 +1362,20 @@ mod tests {
 
         assert!(s.apply_builtin_overlay_preset("subtitles"));
         assert_eq!(detect_active_overlay_preset(&s), "subtitles");
+        assert_eq!(overlay_subtitle_style_index(&s.overlay_subtitle_style), 0);
+
+        // Switching subtitle readability styles keeps Subtitles preset highlighted.
+        s.overlay_subtitle_style = "box".to_owned();
+        assert_eq!(detect_active_overlay_preset(&s), "subtitles");
+        assert_eq!(overlay_subtitle_style_index(&s.overlay_subtitle_style), 1);
+
+        s.overlay_subtitle_style = "shadow".to_owned();
+        assert_eq!(detect_active_overlay_preset(&s), "subtitles");
+        assert_eq!(overlay_subtitle_style_index(&s.overlay_subtitle_style), 2);
 
         assert!(s.apply_builtin_overlay_preset("compact"));
         assert_eq!(detect_active_overlay_preset(&s), "compact");
+        assert_eq!(overlay_subtitle_style_index(&s.overlay_subtitle_style), -1);
 
         s.overlay_font_size = 21;
         assert_eq!(detect_active_overlay_preset(&s), "");
@@ -1314,6 +1396,9 @@ mod tests {
         assert_eq!(quality_tier_model_key("en", 3), "distil-large-v3");
         assert_eq!(quality_tier_model_key("bg", 0), "base-q5");
         assert_eq!(quality_tier_model_key("bg", 3), "large-v3-turbo");
+        assert_eq!(model_quality_tier("distil-large-v3"), "Best");
+        assert_eq!(model_quality_tier("small-q5"), "Balanced");
+        assert_eq!(model_quality_tier("tiny"), "");
 
         let en_state = build_quality_picker_state(
             "en",
@@ -1327,12 +1412,13 @@ mod tests {
             gpu_high,
         );
         assert_eq!(en_state.current_index, 3);
-        assert!(en_state.is_recommended);
         assert!(!en_state.is_downloading);
-        assert!(en_state.options[3].contains("Recommended"));
-        assert!(en_state.options[3].contains('✓'));
-        assert!(en_state.options[0].contains('✓'));
-        assert!(!en_state.options[2].contains('✓'));
+        assert!(en_state.options[3].is_recommended);
+        assert!(en_state.options[3].is_cached);
+        assert!(!en_state.options[3].label.contains("Recommended"));
+        assert!(en_state.options[0].is_cached);
+        assert!(!en_state.options[2].is_cached);
+        assert_eq!(en_state.detail_text, "Using Distil Large v3");
 
         // Active download highlights the tier being downloaded and exposes progress.
         let dl_state = build_quality_picker_state(

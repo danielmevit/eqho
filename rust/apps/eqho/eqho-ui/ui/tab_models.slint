@@ -173,6 +173,83 @@ component ModelCard inherits Rectangle {
                     vertical-alignment: center;
                 }
 
+                // Linked General → Quality tier pill (Fast / Balanced / High / Best)
+                if root.item.quality_tier != "" : VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    tier-pill := Rectangle {
+                        min-width: tier-txt.preferred-width + 12px * Theme.scale;
+                        height: 19px * Theme.scale;
+                        border-radius: 6px * Theme.scale;
+                        background: tier-touch.has-hover
+                            ? Theme.accent-muted
+                            : (Theme.dark ? #FFFFFF10 : #0F11150D);
+                        border-width: 1px;
+                        border-color: Theme.dark ? #FFFFFF18 : #0F111516;
+                        accessible-role: text;
+                        accessible-label: "Quality tier: " + root.item.quality_tier;
+
+                        tier-txt := Text {
+                            text: root.item.quality_tier;
+                            font-size: Theme.font-size-xs;
+                            font-weight: 600;
+                            color: tier-touch.has-hover ? Theme.accent-text : Theme.text-muted;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        tier-touch := TouchArea {
+                            changed has-hover => {
+                                if (self.has-hover) {
+                                    HoverTooltip.text = "General → Quality: " + root.item.quality_tier;
+                                    HoverTooltip.anchor-x = tier-pill.absolute-position.x;
+                                    HoverTooltip.anchor-y = tier-pill.absolute-position.y;
+                                    HoverTooltip.anchor-w = tier-pill.width;
+                                    HoverTooltip.anchor-h = tier-pill.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == "General → Quality: " + root.item.quality_tier) {
+                                    HoverTooltip.visible = false;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Subtle Phosphor GPU / CPU hardware icon with hover explanation
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    hw-badge := Rectangle {
+                        width: 20px * Theme.scale;
+                        height: 20px * Theme.scale;
+                        border-radius: 6px * Theme.scale;
+                        background: hw-touch.has-hover ? Theme.surface-hover : transparent;
+                        accessible-role: text;
+                        accessible-label: root.item.hardware_tooltip;
+
+                        PhIcon {
+                            glyph: root.item.is_gpu_model ? Icons.graphics-card : Icons.cpu;
+                            size: 14px;
+                            icon-color: hw-touch.has-hover ? Theme.text : Theme.text-muted;
+                        }
+
+                        hw-touch := TouchArea {
+                            changed has-hover => {
+                                if (self.has-hover && root.item.hardware_tooltip != "") {
+                                    HoverTooltip.text = root.item.hardware_tooltip;
+                                    HoverTooltip.anchor-x = hw-badge.absolute-position.x;
+                                    HoverTooltip.anchor-y = hw-badge.absolute-position.y;
+                                    HoverTooltip.anchor-w = hw-badge.width;
+                                    HoverTooltip.anchor-h = hw-badge.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == root.item.hardware_tooltip) {
+                                    HoverTooltip.visible = false;
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Subtle Eqho-blue seal-check badge right next to the title for PC-recommended models;
                 // hovering displays "Recommended for this PC" without cluttering the card body.
                 if root.item.recommendation != "" : VerticalLayout {
@@ -354,6 +431,125 @@ component ModelCard inherits Rectangle {
     }
 }
 
+component HardwareSubheader inherits HorizontalLayout {
+    in property <string> glyph;
+    in property <string> label;
+    in property <string> tooltip;
+
+    spacing: 8px;
+    alignment: start;
+
+    chip := Rectangle {
+        horizontal-stretch: 0;
+        min-width: chip-lay.preferred-width;
+        height: 22px * Theme.scale;
+        border-radius: 6px * Theme.scale;
+        background: chip-touch.has-hover ? Theme.surface-hover : transparent;
+        accessible-role: text;
+        accessible-label: root.label + ": " + root.tooltip;
+
+        chip-lay := HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 6px;
+            spacing: 5px;
+            alignment: center;
+
+            VerticalLayout {
+                alignment: center;
+                PhIcon {
+                    glyph: root.glyph;
+                    size: 13px;
+                    icon-color: chip-touch.has-hover ? Theme.text : Theme.text-muted;
+                }
+            }
+
+            Text {
+                text: root.label;
+                font-size: Theme.font-size-xs;
+                font-weight: 700;
+                letter-spacing: 0.5px;
+                color: chip-touch.has-hover ? Theme.text : Theme.text-muted;
+                vertical-alignment: center;
+            }
+        }
+
+        chip-touch := TouchArea {
+            changed has-hover => {
+                if (self.has-hover && root.tooltip != "") {
+                    HoverTooltip.text = root.tooltip;
+                    HoverTooltip.anchor-x = chip.absolute-position.x;
+                    HoverTooltip.anchor-y = chip.absolute-position.y;
+                    HoverTooltip.anchor-w = chip.width;
+                    HoverTooltip.anchor-h = chip.height;
+                    HoverTooltip.visible = true;
+                } else if (HoverTooltip.text == root.tooltip) {
+                    HoverTooltip.visible = false;
+                }
+            }
+        }
+    }
+
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+    }
+}
+
+component ModelSliceGrid inherits VerticalLayout {
+    in property <[ModelCardItem]> models: [];
+    in property <int> start-idx: 0;
+    in property <int> count: 0;
+    in property <bool> two-col: true;
+
+    callback select-model(string);
+    callback download-model(string);
+    callback cancel-download-model(string);
+    callback delete-model(string);
+
+    spacing: Theme.space-10;
+
+    if root.two-col && root.count > 0 : VerticalLayout {
+        spacing: Theme.space-10;
+        for row-idx in Math.ceil(root.count / 2) : HorizontalLayout {
+            spacing: Theme.space-10;
+            ModelCard {
+                width: (parent.width - Theme.space-10) / 2;
+                item: root.models[root.start-idx + row-idx * 2];
+                select-clicked(k) => { root.select-model(k); }
+                download-clicked(k) => { root.download-model(k); }
+                cancel-download-clicked(k) => { root.cancel-download-model(k); }
+                delete-clicked(k) => { root.delete-model(k); }
+            }
+            if row-idx * 2 + 1 < root.count : ModelCard {
+                width: (parent.width - Theme.space-10) / 2;
+                item: root.models[root.start-idx + row-idx * 2 + 1];
+                select-clicked(k) => { root.select-model(k); }
+                download-clicked(k) => { root.download-model(k); }
+                cancel-download-clicked(k) => { root.cancel-download-model(k); }
+                delete-clicked(k) => { root.delete-model(k); }
+            }
+            if row-idx * 2 + 1 >= root.count : Rectangle {
+                width: (parent.width - Theme.space-10) / 2;
+            }
+        }
+    }
+
+    if !root.two-col && root.count > 0 : VerticalLayout {
+        spacing: Theme.space-10;
+        for offset in root.count : ModelCard {
+            item: root.models[root.start-idx + offset];
+            select-clicked(k) => { root.select-model(k); }
+            download-clicked(k) => { root.download-model(k); }
+            cancel-download-clicked(k) => { root.cancel-download-model(k); }
+            delete-clicked(k) => { root.delete-model(k); }
+        }
+    }
+}
+
 export component ModelsTab inherits Rectangle {
     in property <int> engine-backend-index: 0;
     in property <[ModelCardItem]> english-models: [];
@@ -369,6 +565,10 @@ export component ModelsTab inherits Rectangle {
     property <string> engine-chip-label: root.engine-backend-index == 1 ? "Engine: GPU"
         : root.engine-backend-index == 2 ? "Engine: CPU"
         : "Engine: Auto";
+    property <int> en-gpu-count: Math.min(2, root.english-models.length);
+    property <int> en-cpu-count: Math.max(0, root.english-models.length - self.en-gpu-count);
+    property <int> ml-gpu-count: Math.min(4, root.multilingual-models.length);
+    property <int> ml-cpu-count: Math.max(0, root.multilingual-models.length - self.ml-gpu-count);
 
     ScrollArea {
         width: parent.width;
@@ -385,80 +585,74 @@ export component ModelsTab inherits Rectangle {
                 action-label: root.engine-chip-label;
                 action-tooltip: "Configure inference engine & model storage in Settings";
                 action-clicked => { root.open-engine-settings(); }
-                if root.two-col : VerticalLayout {
-                    spacing: Theme.space-10;
-                    for row-idx in Math.ceil(root.english-models.length / 2) : HorizontalLayout {
-                        spacing: Theme.space-10;
-                        ModelCard {
-                            width: (parent.width - Theme.space-10) / 2;
-                            item: root.english-models[row-idx * 2];
-                            select-clicked(k) => { root.select-model(k); }
-                            download-clicked(k) => { root.download-model(k); }
-                            cancel-download-clicked(k) => { root.cancel-download-model(k); }
-                            delete-clicked(k) => { root.delete-model(k); }
-                        }
-                        if row-idx * 2 + 1 < root.english-models.length : ModelCard {
-                            width: (parent.width - Theme.space-10) / 2;
-                            item: root.english-models[row-idx * 2 + 1];
-                            select-clicked(k) => { root.select-model(k); }
-                            download-clicked(k) => { root.download-model(k); }
-                            cancel-download-clicked(k) => { root.cancel-download-model(k); }
-                            delete-clicked(k) => { root.delete-model(k); }
-                        }
-                        if row-idx * 2 + 1 >= root.english-models.length : Rectangle {
-                            width: (parent.width - Theme.space-10) / 2;
-                        }
-                    }
+
+                if root.en-gpu-count > 0 : HardwareSubheader {
+                    glyph: Icons.graphics-card;
+                    label: "GPU";
+                    tooltip: "GPU models — fastest & most accurate on a dedicated graphics card";
                 }
-                if !root.two-col : VerticalLayout {
-                    spacing: Theme.space-10;
-                    for m in root.english-models : ModelCard {
-                        item: m;
-                        select-clicked(k) => { root.select-model(k); }
-                        download-clicked(k) => { root.download-model(k); }
-                        cancel-download-clicked(k) => { root.cancel-download-model(k); }
-                        delete-clicked(k) => { root.delete-model(k); }
-                    }
+                if root.en-gpu-count > 0 : ModelSliceGrid {
+                    models: root.english-models;
+                    start-idx: 0;
+                    count: root.en-gpu-count;
+                    two-col: root.two-col;
+                    select-model(k) => { root.select-model(k); }
+                    download-model(k) => { root.download-model(k); }
+                    cancel-download-model(k) => { root.cancel-download-model(k); }
+                    delete-model(k) => { root.delete-model(k); }
+                }
+
+                if root.en-cpu-count > 0 : HardwareSubheader {
+                    glyph: Icons.cpu;
+                    label: "CPU";
+                    tooltip: "CPU models — lightweight & quantized to run smoothly on any processor";
+                }
+                if root.en-cpu-count > 0 : ModelSliceGrid {
+                    models: root.english-models;
+                    start-idx: root.en-gpu-count;
+                    count: root.en-cpu-count;
+                    two-col: root.two-col;
+                    select-model(k) => { root.select-model(k); }
+                    download-model(k) => { root.download-model(k); }
+                    cancel-download-model(k) => { root.cancel-download-model(k); }
+                    delete-model(k) => { root.delete-model(k); }
                 }
             }
 
             // MULTILINGUAL
             SectionCard {
                 title: "MULTILINGUAL";
-                if root.two-col : VerticalLayout {
-                    spacing: Theme.space-10;
-                    for row-idx in Math.ceil(root.multilingual-models.length / 2) : HorizontalLayout {
-                        spacing: Theme.space-10;
-                        ModelCard {
-                            width: (parent.width - Theme.space-10) / 2;
-                            item: root.multilingual-models[row-idx * 2];
-                            select-clicked(k) => { root.select-model(k); }
-                            download-clicked(k) => { root.download-model(k); }
-                            cancel-download-clicked(k) => { root.cancel-download-model(k); }
-                            delete-clicked(k) => { root.delete-model(k); }
-                        }
-                        if row-idx * 2 + 1 < root.multilingual-models.length : ModelCard {
-                            width: (parent.width - Theme.space-10) / 2;
-                            item: root.multilingual-models[row-idx * 2 + 1];
-                            select-clicked(k) => { root.select-model(k); }
-                            download-clicked(k) => { root.download-model(k); }
-                            cancel-download-clicked(k) => { root.cancel-download-model(k); }
-                            delete-clicked(k) => { root.delete-model(k); }
-                        }
-                        if row-idx * 2 + 1 >= root.multilingual-models.length : Rectangle {
-                            width: (parent.width - Theme.space-10) / 2;
-                        }
-                    }
+
+                if root.ml-gpu-count > 0 : HardwareSubheader {
+                    glyph: Icons.graphics-card;
+                    label: "GPU";
+                    tooltip: "GPU models — fastest & most accurate on a dedicated graphics card";
                 }
-                if !root.two-col : VerticalLayout {
-                    spacing: Theme.space-10;
-                    for m in root.multilingual-models : ModelCard {
-                        item: m;
-                        select-clicked(k) => { root.select-model(k); }
-                        download-clicked(k) => { root.download-model(k); }
-                        cancel-download-clicked(k) => { root.cancel-download-model(k); }
-                        delete-clicked(k) => { root.delete-model(k); }
-                    }
+                if root.ml-gpu-count > 0 : ModelSliceGrid {
+                    models: root.multilingual-models;
+                    start-idx: 0;
+                    count: root.ml-gpu-count;
+                    two-col: root.two-col;
+                    select-model(k) => { root.select-model(k); }
+                    download-model(k) => { root.download-model(k); }
+                    cancel-download-model(k) => { root.cancel-download-model(k); }
+                    delete-model(k) => { root.delete-model(k); }
+                }
+
+                if root.ml-cpu-count > 0 : HardwareSubheader {
+                    glyph: Icons.cpu;
+                    label: "CPU";
+                    tooltip: "CPU models — lightweight & quantized to run smoothly on any processor";
+                }
+                if root.ml-cpu-count > 0 : ModelSliceGrid {
+                    models: root.multilingual-models;
+                    start-idx: root.ml-gpu-count;
+                    count: root.ml-cpu-count;
+                    two-col: root.two-col;
+                    select-model(k) => { root.select-model(k); }
+                    download-model(k) => { root.download-model(k); }
+                    cancel-download-model(k) => { root.cancel-download-model(k); }
+                    delete-model(k) => { root.delete-model(k); }
                 }
             }
         }

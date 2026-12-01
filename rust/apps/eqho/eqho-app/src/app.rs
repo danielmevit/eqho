@@ -41,7 +41,8 @@ use eqho_ui::{
     format_active_driver_display, history_trash_days_value, language_code_for_index,
     language_index_for_code, language_warning_text_for_specs, model_short_name,
     onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
-    overlay_monitor_key, overlay_position_key, parse_paste_rules_text, parse_replacements_text,
+    overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
+    parse_replacements_text,
     render_flag_rgba, split_model_cards, status_summary_title, sync_overlay_settings_to_window,
     theme_mode_key, ui_scale_value, ui_zoom_factor, volume_duck_key,
     wordmark_image,
@@ -2756,6 +2757,24 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             let active = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 s.overlay_font_style = overlay_font_style_key(idx).to_owned();
+                eqho_ui::detect_active_overlay_preset(&s)
+            };
+            if let Some(d) = dash_w.upgrade() {
+                d.set_overlay_active_preset(active.into());
+                d.set_overlay_preset_status("".into());
+            }
+            c.save_settings(false);
+            c.apply_theme_and_overlay();
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_overlay_subtitle_style_changed(move |idx| {
+            let c = ctrl_w.borrow();
+            let active = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                s.overlay_subtitle_style = overlay_subtitle_style_key(idx).to_owned();
                 eqho_ui::detect_active_overlay_preset(&s)
             };
             if let Some(d) = dash_w.upgrade() {

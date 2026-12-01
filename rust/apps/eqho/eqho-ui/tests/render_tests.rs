@@ -244,6 +244,15 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     assert_non_uniform_and_valid_png(&models_dark, 940, 560);
     maybe_save_png(dump_dir.as_ref(), "03_models_dark_940x560", &models_dark, 940, 560);
     tip_models.set_visible(false);
+    let models_full_dark = render_dashboard_rgba(&window_adapter, &win, 940, 1280, true);
+    assert_non_uniform_and_valid_png(&models_full_dark, 940, 1280);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "03c_models_full_dark_940x1280",
+        &models_full_dark,
+        940,
+        1280,
+    );
 
     win.set_logo_image(light_logo.clone());
     let models_light = render_dashboard_rgba(&window_adapter, &win, 940, 560, false);
@@ -359,6 +368,25 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         940,
         560,
     );
+
+    // Tall Overlay modal snapshot with Subtitles preset active so Presets + Subtitle Style pop-out are visible
+    win.set_overlay_active_preset("subtitles".into());
+    win.set_overlay_subtitle_style_index(0);
+    win.set_overlay_preset_status("Applied Subtitles".into());
+    win.set_settings_backdrop(bg_dark_blur.clone());
+    win.set_logo_image(dark_logo.clone());
+    let settings_subtitles = render_dashboard_rgba(&window_adapter, &win, 940, 900, true);
+    assert_non_uniform_and_valid_png(&settings_subtitles, 940, 900);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "06b2_settings_modal_overlay_subtitles_dark",
+        &settings_subtitles,
+        940,
+        900,
+    );
+    win.set_overlay_active_preset("default".into());
+    win.set_overlay_subtitle_style_index(-1);
+    win.set_overlay_preset_status("".into());
 
     win.set_settings_section("system".into());
     win.set_settings_backdrop(bg_dark_blur.clone());

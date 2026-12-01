@@ -1,7 +1,7 @@
 // Reusable Toolcraft-inspired layout & chrome components for Eqho.
 import { Theme } from "@app-theme/theme.slint";
 import { Button, ButtonKind, Card } from "@damt-ui/kit.slint";
-import { LanguageOption } from "types.slint";
+import { LanguageOption, QualityOption } from "types.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
 // Scrollable container with a thin themed scrollbar when content overflows.
@@ -1442,6 +1442,272 @@ export component FlagDropdown inherits Rectangle {
                                 border-radius: 2px;
                                 background: Theme.text-muted;
                                 opacity: 0.45;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Compact Quality tier dropdown showing the Phosphor `seal-check` icon inside the trigger & menu
+// for the PC-recommended tier (with smart hover tooltip) and a subtle check icon for cached tiers.
+export component QualityDropdown inherits Rectangle {
+    in property <[QualityOption]> model: [];
+    in-out property <int> current-index: 0;
+    in property <bool> enabled: true;
+    in property <length> window-height: 560px;
+    in property <string> accessible-name: "Quality";
+    callback selected(int);
+
+    property <length> row-h: 32px * Theme.scale;
+    property <length> pad: 4px;
+    property <length> popup-h: root.model.length * root.row-h + 2 * root.pad;
+    property <bool> opens-up: root.absolute-position.y + root.height + 4px + root.popup-h > root.window-height - 8px
+        && root.absolute-position.y > root.popup-h + 8px;
+    property <int> hl: 0;
+
+    function clamp-index(i: int) -> int {
+        root.model.length == 0 ? 0 : Math.max(0, Math.min(i, root.model.length - 1))
+    }
+
+    function pick(idx: int) {
+        if (idx >= 0 && idx < root.model.length) {
+            root.current-index = idx;
+            root.selected(idx);
+        }
+    }
+
+    function open-popup() {
+        if (!root.enabled || root.model.length == 0) { return; }
+        root.hl = root.clamp-index(root.current-index);
+        popup.show();
+    }
+
+    min-width: 0px;
+    height: 32px * Theme.scale;
+    border-radius: 9px * Theme.scale;
+    border-width: 1px;
+    border-color: focus.has-focus ? Theme.accent-line : (touch.has-hover && root.enabled) ? Theme.text-muted : Theme.border;
+    background: !root.enabled ? Theme.surface-tertiary
+        : touch.pressed ? Theme.button-outline-pressed
+        : touch.has-hover ? Theme.surface-hover
+        : Theme.dark ? #25252C : Theme.surface;
+    opacity: root.enabled ? 1.0 : 0.45;
+
+    accessible-role: combobox;
+    accessible-label: root.accessible-name;
+    accessible-value: root.current-index >= 0 && root.current-index < root.model.length
+        ? root.model[root.current-index].label : "";
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.open-popup(); }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == "\n" || event.text == " " || event.text == Key.DownArrow) {
+                root.open-popup();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            HoverTooltip.visible = false;
+            focus.focus();
+            root.open-popup();
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: 6px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: start;
+
+            Text {
+                text: root.current-index >= 0 && root.current-index < root.model.length
+                    ? root.model[root.current-index].label : "";
+                font-size: Theme.font-size-label;
+                color: Theme.text;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 0;
+                accessible-role: none;
+            }
+
+            if root.current-index >= 0 && root.current-index < root.model.length
+                && root.model[root.current-index].is_recommended : VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                trigger-rec := Rectangle {
+                    width: 16px * Theme.scale;
+                    height: 16px * Theme.scale;
+                    PhIcon {
+                        glyph: Icons.seal-check;
+                        size: 14px;
+                        icon-color: Theme.accent-text;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                HoverTooltip.text = "Recommended for this PC";
+                                HoverTooltip.anchor-x = trigger-rec.absolute-position.x;
+                                HoverTooltip.anchor-y = trigger-rec.absolute-position.y;
+                                HoverTooltip.anchor-w = trigger-rec.width;
+                                HoverTooltip.anchor-h = trigger-rec.height;
+                                HoverTooltip.visible = true;
+                            } else if (HoverTooltip.text == "Recommended for this PC") {
+                                HoverTooltip.visible = false;
+                            }
+                        }
+                        clicked => {
+                            HoverTooltip.visible = false;
+                            focus.focus();
+                            root.open-popup();
+                        }
+                    }
+                }
+            }
+
+            if root.current-index >= 0 && root.current-index < root.model.length
+                && root.model[root.current-index].is_cached : VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                PhIcon {
+                    glyph: Icons.check;
+                    size: 13px;
+                    icon-color: Theme.text-muted;
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Path {
+                width: 10px;
+                height: 6px;
+                viewbox-width: 10;
+                viewbox-height: 6;
+                commands: "M1 1 L5 5 L9 1";
+                stroke: Theme.text-muted;
+                stroke-width: 1.5px;
+                fill: transparent;
+            }
+        }
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: root.opens-up ? -(root.popup-h + 4px) : root.height + 4px;
+        width: root.width;
+        height: root.popup-h;
+        close-policy: close-on-click-outside;
+
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface;
+            drop-shadow-blur: 14px;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-color: #00000038;
+            clip: true;
+
+            popup-focus := FocusScope {
+                width: parent.width;
+                height: parent.height;
+                key-pressed(event) => {
+                    if (event.text == Key.UpArrow) { root.hl = root.clamp-index(root.hl - 1); return accept; }
+                    if (event.text == Key.DownArrow) { root.hl = root.clamp-index(root.hl + 1); return accept; }
+                    if (event.text == "\n" || event.text == " ") {
+                        root.pick(root.hl);
+                        popup.close();
+                        focus.focus();
+                        return accept;
+                    }
+                    if (event.text == Key.Escape) {
+                        popup.close();
+                        focus.focus();
+                        return accept;
+                    }
+                    reject
+                }
+
+                VerticalLayout {
+                    padding: root.pad;
+                    spacing: 0px;
+
+                    for item[i] in root.model : Rectangle {
+                        height: root.row-h;
+                        border-radius: 6px;
+                        background: row.has-hover || i == root.hl
+                            ? Theme.surface-hover
+                            : (i == root.current-index ? Theme.accent-muted : transparent);
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 6px;
+                            alignment: space-between;
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                horizontal-stretch: 1;
+                                alignment: start;
+
+                                Text {
+                                    text: item.label;
+                                    font-size: Theme.font-size-label;
+                                    font-weight: i == root.current-index ? 600 : 400;
+                                    color: i == root.current-index ? Theme.accent-text : Theme.text;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    accessible-role: none;
+                                }
+
+                                if item.is_recommended : VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 0;
+                                    PhIcon {
+                                        glyph: Icons.seal-check;
+                                        size: 14px;
+                                        icon-color: Theme.accent-text;
+                                    }
+                                }
+                            }
+
+                            if item.is_cached : VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 0;
+                                PhIcon {
+                                    glyph: Icons.check;
+                                    size: 13px;
+                                    icon-color: i == root.current-index ? Theme.accent-text : Theme.text-muted;
+                                }
+                            }
+                        }
+
+                        row := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.pick(i);
+                                popup.close();
                             }
                         }
                     }

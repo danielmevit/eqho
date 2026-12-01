@@ -1,6 +1,6 @@
 // Eqho Slint 1.19 Root UI: DashboardWindow & EqhoTray.
 import { Theme } from "@app-theme/theme.slint";
-import { ModelCardItem, HistoryRowItem, LanguageOption, OnboardingModelOption } from "types.slint";
+import { ModelCardItem, HistoryRowItem, LanguageOption, QualityOption, OnboardingModelOption } from "types.slint";
 import { TopBar, TourCard, RecoveryBanner, StoreTrialBanner, StoreTrialFooter } from "components.slint";
 import { HoverTooltip, TooltipOverlay } from "icons.slint";
 import { GeneralTab } from "tab_general.slint";
@@ -9,7 +9,7 @@ import { HistoryTab } from "tab_history.slint";
 import { SettingsModal } from "settings_modal.slint";
 import { OnboardingView } from "onboarding.slint";
 
-export { Theme, HoverTooltip, ModelCardItem, HistoryRowItem, LanguageOption, OnboardingModelOption }
+export { Theme, HoverTooltip, ModelCardItem, HistoryRowItem, LanguageOption, QualityOption, OnboardingModelOption }
 
 export component DashboardWindow inherits Window {
     min-width: 600px;
@@ -78,10 +78,9 @@ export component DashboardWindow inherits Window {
     in property <[LanguageOption]> language-options: [];
     in-out property <int> language-index: 0;
     in-out property <string> language-warning: "";
-    in property <[string]> quality-options: ["Fast · 190 MB", "Balanced · 330 MB", "High · 750 MB", "Best · 1.5 GB"];
+    in property <[QualityOption]> quality-options: [];
     in-out property <int> quality-index: 3;
     in-out property <string> quality-detail: "";
-    in-out property <bool> quality-is-recommended: false;
     in-out property <bool> quality-downloading: false;
     in-out property <float> quality-download-progress: 0.0;
     in-out property <bool> quality-has-error: false;
@@ -172,6 +171,7 @@ export component DashboardWindow inherits Window {
     in-out property <int> overlay-font-size: 14;
     in-out property <int> overlay-font-family-index: 0;
     in-out property <int> overlay-font-style-index: 0;
+    in-out property <int> overlay-subtitle-style-index: -1;
     in-out property <bool> overlay-has-custom-preset: false;
     in-out property <string> overlay-active-preset: "default";
     in-out property <string> overlay-preset-status: "";
@@ -204,6 +204,7 @@ export component DashboardWindow inherits Window {
     callback overlay-font-size-changed(int);
     callback overlay-font-family-selected(int);
     callback overlay-font-style-changed(int);
+    callback overlay-subtitle-style-changed(int);
     callback overlay-apply-preset(string);
     callback overlay-save-custom-preset();
     callback overlay-reset-defaults();
@@ -371,7 +372,6 @@ export component DashboardWindow inherits Window {
                 quality-options: root.quality-options;
                 quality-index <=> root.quality-index;
                 quality-detail <=> root.quality-detail;
-                quality-is-recommended <=> root.quality-is-recommended;
                 quality-downloading <=> root.quality-downloading;
                 quality-download-progress <=> root.quality-download-progress;
                 quality-has-error <=> root.quality-has-error;
@@ -504,6 +504,7 @@ export component DashboardWindow inherits Window {
         overlay-font-size <=> root.overlay-font-size;
         overlay-font-family-index <=> root.overlay-font-family-index;
         overlay-font-style-index <=> root.overlay-font-style-index;
+        overlay-subtitle-style-index <=> root.overlay-subtitle-style-index;
         overlay-has-custom-preset <=> root.overlay-has-custom-preset;
         overlay-active-preset <=> root.overlay-active-preset;
         overlay-preset-status <=> root.overlay-preset-status;
@@ -546,6 +547,7 @@ export component DashboardWindow inherits Window {
         overlay-font-size-changed(v) => { root.overlay-font-size-changed(v); }
         overlay-font-family-selected(i) => { root.overlay-font-family-selected(i); }
         overlay-font-style-changed(i) => { root.overlay-font-style-changed(i); }
+        overlay-subtitle-style-changed(i) => { root.overlay-subtitle-style-changed(i); }
         overlay-apply-preset(k) => { root.overlay-apply-preset(k); }
         overlay-save-custom-preset => { root.overlay-save-custom-preset(); }
         overlay-reset-defaults => { root.overlay-reset-defaults(); }

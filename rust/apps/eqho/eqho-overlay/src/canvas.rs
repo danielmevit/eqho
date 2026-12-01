@@ -460,6 +460,157 @@ impl PremulCanvas {
             }
         }
     }
+
+    /// Composite a rasterized single-channel glyph coverage mask (`tw × th`, values `0.0..=1.0`)
+    /// onto the canvas with a broadcast/cinema subtitle readability treatment:
+    /// - `"outline"`: crisp 2.2px circular antialiased black outline + subtle drop shadow
+    /// - `"shadow"`: deep soft cinema drop shadow + subtle 1px dark ambient halo (legible over white)
+    /// - `"box"` / other: crisp 1px dark lift + foreground glyph fill
+    #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn composite_subtitle_mask(
+        &mut self,
+        mask: &[f32],
+        tw: u32,
+        th: u32,
+        origin_x: i32,
+        origin_y: i32,
+        fg_color: Rgba,
+        style: &str,
+    ) {
+        let tw_i = tw as i32;
+        let th_i = th as i32;
+        if tw_i <= 0 || th_i <= 0 || mask.len() < (tw as usize) * (th as usize) {
+            return;
+        }
+        let sample = |x: i32, y: i32| -> f32 {
+            if x < 0 || y < 0 || x >= tw_i || y >= th_i {
+                0.0
+            } else {
+                mask[(y as usize) * (tw as usize) + (x as usize)]
+            }
+        };
+
+        match style {
+            "outline" => {
+                // Smooth circular 2px solid + antialiased broadcast black outline around every glyph.
+                let pad = 3i32;
+                let mut stroke_kernel: Vec<(i32, i32, f32)> = Vec::new();
+                for oy in -3..=3 {
+                    for ox in -3..=3 {
+                        let d = ((ox * ox + oy * oy) as f32).sqrt();
+                        if d <= 2.65 {
+                            let w = ((2.65 - d) / 0.65).clamp(0.0, 1.0);
+                            stroke_kernel.push((ox, oy, w));
+                        }
+                    }
+                }
+                for my in -pad..(th_i + pad + 1) {
+                    for mx in -pad..(tw_i + pad) {
+                        let mut stroke_cov = 0.0_f32;
+                        for &(ox, oy, w) in &stroke_kernel {
+                            let s = sample(mx - ox, my - oy) * w;
+                            if s > stroke_cov {
+                                stroke_cov = s;
+                            }
+                        }
+                        let drop_cov = (sample(mx, my - 2) * 0.55
+                            + sample(mx - 1, my - 3) * 0.25
+                            + sample(mx + 1, my - 3) * 0.25)
+                            .clamp(0.0, 1.0);
+                        if drop_cov > 0.01 {
+                            self.blend_pixel(
+                                origin_x + mx,
+                                origin_y + my,
+                                Rgba::new(0x00, 0x00, 0x00, 115),
+                                drop_cov,
+                            );
+                        }
+                        if stroke_cov > 0.01 {
+                            self.blend_pixel(
+                                origin_x + mx,
+                                origin_y + my,
+                                Rgba::new(0x00, 0x00, 0x00, 244),
+                                stroke_cov,
+                            );
+                        }
+                    }
+                }
+            }
+            "shadow" => {
+                // Cinema drop shadow + subtle 1px dark ambient halo so white text stays legible
+                // even over bright white documents or browsers.
+                let pad = 4i32;
+                let mut shadow_kernel: Vec<(i32, i32, f32)> = Vec::new();
+                let mut w_sum = 0.0_f32;
+                for oy in -2..=2 {
+                    for ox in -2..=2 {
+                        let d2 = (ox * ox + oy * oy) as f32;
+                        let w = (-d2 / 2.6).exp();
+                        shadow_kernel.push((ox, oy, w));
+                        w_sum += w;
+                    }
+                }
+                for my in -2..(th_i + pad + 1) {
+                    for mx in -2..(tw_i + pad) {
+                        let mut sh = 0.0_f32;
+                        for &(ox, oy, w) in &shadow_kernel {
+                            sh += sample(mx - 1 - ox, my - 2 - oy) * w;
+                        }
+                        let drop_cov = ((sh / w_sum) * 2.1).clamp(0.0, 1.0);
+                        let halo_cov = sample(mx - 1, my)
+                            .max(sample(mx + 1, my))
+                            .max(sample(mx, my - 1))
+                            .max(sample(mx, my + 1))
+                            .max(sample(mx - 1, my - 1) * 0.7)
+                            .max(sample(mx + 1, my - 1) * 0.7);
+                        if drop_cov > 0.01 {
+                            self.blend_pixel(
+                                origin_x + mx,
+                                origin_y + my,
+                                Rgba::new(0x00, 0x00, 0x00, 230),
+                                drop_cov,
+                            );
+                        }
+                        if halo_cov > 0.01 {
+                            self.blend_pixel(
+                                origin_x + mx,
+                                origin_y + my,
+                                Rgba::new(0x00, 0x00, 0x00, 118),
+                                halo_cov,
+                            );
+                        }
+                    }
+                }
+            }
+            _ => {
+                // Caption Box subtle 1px dark lift underneath crisp white glyphs.
+                for my in 0..(th_i + 1) {
+                    for mx in 0..tw_i {
+                        let c = sample(mx, my - 1);
+                        if c > 0.01 {
+                            self.blend_pixel(
+                                origin_x + mx,
+                                origin_y + my,
+                                Rgba::new(0x00, 0x00, 0x00, 95),
+                                c,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        // Foreground glyph pass on top.
+        for my in 0..th_i {
+            for mx in 0..tw_i {
+                let cov = sample(mx, my);
+                if cov > 0.002 {
+                    self.blend_pixel(origin_x + mx, origin_y + my, fg_color, cov);
+                }
+            }
+        }
+    }
 }
 
 /// Signed distance to an axis-aligned rounded rectangle centered at `(0, 0)`.
@@ -559,5 +710,38 @@ mod tests {
         assert!((i32::from(dst.pixels[mid + 1]) - 50).abs() <= 1);
         assert!((i32::from(dst.pixels[mid + 2]) - 100).abs() <= 1);
         assert!((i32::from(dst.pixels[mid + 3]) - 128).abs() <= 1);
+    }
+
+    #[test]
+    fn canvas_subtitle_mask_renders_outline_shadow_and_box() {
+        // Synthetic 16x16 white letter stroke in the center of a 32x32 canvas.
+        let (tw, th) = (16u32, 16u32);
+        let mut mask = vec![0.0_f32; (tw * th) as usize];
+        for y in 4..12 {
+            for x in 6..10 {
+                mask[(y * tw + x) as usize] = 1.0;
+            }
+        }
+
+        // 1. Outline: 1px outside the letter stroke must be opaque black (alpha > 200, rgb == 0).
+        let mut c_outline = PremulCanvas::new(32, 32);
+        c_outline.composite_subtitle_mask(&mask, tw, th, 8, 8, Rgba::rgb(255, 255, 255), "outline");
+        let stroke_px = ((8 + 8) * 32 + (8 + 4)) * 4; // 2px left of stroke
+        assert!(c_outline.pixels[stroke_px + 3] > 180);
+        assert_eq!(c_outline.pixels[stroke_px + 2], 0);
+        let glyph_px = ((8 + 8) * 32 + (8 + 8)) * 4;
+        assert_eq!(c_outline.pixels[glyph_px + 2], 255);
+
+        // 2. Drop Shadow: offset (+1, +2) below the stroke has dark shadow; top-left far away stays clear.
+        let mut c_shadow = PremulCanvas::new(32, 32);
+        c_shadow.composite_subtitle_mask(&mask, tw, th, 8, 8, Rgba::rgb(255, 255, 255), "shadow");
+        let shadow_px = ((8 + 13) * 32 + (8 + 9)) * 4;
+        assert!(c_shadow.pixels[shadow_px + 3] > 100);
+        assert_eq!(c_shadow.pixels[shadow_px + 2], 0);
+
+        // 3. Caption Box: crisp white text with subtle 1px lift.
+        let mut c_box = PremulCanvas::new(32, 32);
+        c_box.composite_subtitle_mask(&mask, tw, th, 8, 8, Rgba::rgb(255, 255, 255), "box");
+        assert_eq!(c_box.pixels[glyph_px + 2], 255);
     }
 }

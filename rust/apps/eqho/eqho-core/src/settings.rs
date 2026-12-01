@@ -43,6 +43,19 @@ pub const OVERLAY_FONT_FAMILIES: [&str; 6] = [
 
 pub const OVERLAY_FONT_STYLES: [&str; 4] = ["regular", "bold", "italic", "bold-italic"];
 
+/// Subtitle readability treatments applied when the Subtitles overlay mode is active.
+pub const OVERLAY_SUBTITLE_STYLES: [&str; 4] = ["none", "outline", "box", "shadow"];
+
+/// Normalize a subtitle readability style into one of [`OVERLAY_SUBTITLE_STYLES`].
+pub fn normalize_overlay_subtitle_style(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "outline" | "stroke" => "outline",
+        "box" | "backdrop" | "caption" | "caption-box" => "box",
+        "shadow" | "drop-shadow" | "dropshadow" => "shadow",
+        _ => "none",
+    }
+}
+
 /// Default text-box Apple-glass blur strength percentage (`0..=100`; `0` = Off by default).
 pub const DEFAULT_OVERLAY_PANEL_BLUR: i32 = 0;
 
@@ -130,6 +143,7 @@ pub struct OverlayPreset {
     pub overlay_font_size: i32,
     pub overlay_font_family: String,
     pub overlay_font_style: String,
+    pub overlay_subtitle_style: String,
 }
 
 impl Default for OverlayPreset {
@@ -149,6 +163,7 @@ impl Default for OverlayPreset {
             overlay_font_size: 14,
             overlay_font_family: "segoe".to_owned(),
             overlay_font_style: "regular".to_owned(),
+            overlay_subtitle_style: "none".to_owned(),
         }
     }
 }
@@ -190,6 +205,8 @@ impl OverlayPreset {
             normalize_overlay_font_family(&self.overlay_font_family).to_owned();
         self.overlay_font_style =
             normalize_overlay_font_style(&self.overlay_font_style).to_owned();
+        self.overlay_subtitle_style =
+            normalize_overlay_subtitle_style(&self.overlay_subtitle_style).to_owned();
         self
     }
 
@@ -206,6 +223,7 @@ impl OverlayPreset {
                 overlay_font_size: 15,
                 overlay_font_family: "segoe".to_owned(),
                 overlay_font_style: "regular".to_owned(),
+                overlay_subtitle_style: "none".to_owned(),
                 ..Self::default()
             }),
             "subtitles" => Some(Self {
@@ -214,8 +232,9 @@ impl OverlayPreset {
                 overlay_panel_opacity: 0.0,
                 overlay_panel_blur: 0,
                 overlay_font_size: 18,
-                overlay_font_family: "verdana".to_owned(),
+                overlay_font_family: "arial".to_owned(),
                 overlay_font_style: "bold".to_owned(),
+                overlay_subtitle_style: "outline".to_owned(),
                 ..Self::default()
             }),
             "compact" => Some(Self {
@@ -226,6 +245,7 @@ impl OverlayPreset {
                 overlay_font_size: 12,
                 overlay_font_family: "consolas".to_owned(),
                 overlay_font_style: "regular".to_owned(),
+                overlay_subtitle_style: "none".to_owned(),
                 ..Self::default()
             }),
             _ => None,
@@ -426,6 +446,7 @@ pub struct Settings {
     pub overlay_font_size: i32,
     pub overlay_font_family: String,
     pub overlay_font_style: String,
+    pub overlay_subtitle_style: String,
     pub overlay_position: String,
     pub overlay_show_level: bool,
     pub overlay_pill_scale: f64,
@@ -482,6 +503,7 @@ impl Default for Settings {
             overlay_font_size: 14,
             overlay_font_family: "segoe".to_owned(),
             overlay_font_style: "regular".to_owned(),
+            overlay_subtitle_style: "none".to_owned(),
             overlay_position: "bottom-center".to_owned(),
             overlay_show_level: true,
             overlay_pill_scale: 0.8,
@@ -617,6 +639,10 @@ impl Settings {
         if let Some(v) = obj.get("overlay_font_style") {
             let sty = coerce_string(v, &s.overlay_font_style);
             s.overlay_font_style = normalize_overlay_font_style(&sty).to_owned();
+        }
+        if let Some(v) = obj.get("overlay_subtitle_style") {
+            let sub = coerce_string(v, &s.overlay_subtitle_style);
+            s.overlay_subtitle_style = normalize_overlay_subtitle_style(&sub).to_owned();
         }
         if let Some(v) = obj.get("overlay_position") {
             s.overlay_position = coerce_string(v, &s.overlay_position);
@@ -765,6 +791,8 @@ impl Settings {
             normalize_overlay_font_family(&self.overlay_font_family).to_owned();
         self.overlay_font_style =
             normalize_overlay_font_style(&self.overlay_font_style).to_owned();
+        self.overlay_subtitle_style =
+            normalize_overlay_subtitle_style(&self.overlay_subtitle_style).to_owned();
         if let Some(custom) = self.overlay_custom_preset.take() {
             self.overlay_custom_preset = Some(custom.sanitized());
         }
@@ -791,6 +819,7 @@ impl Settings {
             overlay_font_size: self.overlay_font_size,
             overlay_font_family: self.overlay_font_family.clone(),
             overlay_font_style: self.overlay_font_style.clone(),
+            overlay_subtitle_style: self.overlay_subtitle_style.clone(),
         }
         .sanitized()
     }
@@ -813,6 +842,7 @@ impl Settings {
         self.overlay_font_size = p.overlay_font_size;
         self.overlay_font_family = p.overlay_font_family;
         self.overlay_font_style = p.overlay_font_style;
+        self.overlay_subtitle_style = p.overlay_subtitle_style;
     }
 
     /// Apply a built-in overlay preset (`"default"`, `"glass"`, `"subtitles"`, `"compact"`).
@@ -835,6 +865,7 @@ impl Settings {
             self.overlay_font_size = preset.overlay_font_size;
             self.overlay_font_family = preset.overlay_font_family;
             self.overlay_font_style = preset.overlay_font_style;
+            self.overlay_subtitle_style = preset.overlay_subtitle_style;
         }
         true
     }

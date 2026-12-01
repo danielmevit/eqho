@@ -311,6 +311,87 @@ impl LayeredDib {
         );
     }
 
+    fn draw_wrapped_subtitle_into_canvas(
+        &mut self,
+        canvas: &mut PremulCanvas,
+        text: &str,
+        rect: LocalRect,
+        font: HFONT,
+        fg_color: Rgba,
+        subtitle_style: &str,
+    ) {
+        if text.is_empty() || rect.width == 0 || rect.height == 0 {
+            return;
+        }
+        let tw = rect.width;
+        let th = rect.height;
+        if !self.ensure_at_least(tw, th) || self.bits.is_null() {
+            return;
+        }
+
+        let stride = (self.width as usize) * 4;
+        for row in 0..(th as usize) {
+            // SAFETY: `row < th <= self.height` and `tw <= self.width`.
+            unsafe {
+                let dst = (self.bits as *mut u8).add(row * stride);
+                std::ptr::write_bytes(dst, 0, (tw as usize) * 4);
+            }
+        }
+
+        let mut wide: Vec<u16> = text.encode_utf16().collect();
+        let mut draw_rect = RECT {
+            left: 0,
+            top: 0,
+            right: tw as i32,
+            bottom: th as i32,
+        };
+
+        // SAFETY: Rasterizing antialiased white glyphs on black scratch DIB once via GDI.
+        unsafe {
+            let old = SelectObject(self.mem_dc, font.into());
+            SetBkMode(self.mem_dc, TRANSPARENT);
+            SetTextColor(self.mem_dc, COLORREF(0x00FF_FFFF));
+            DrawTextW(
+                self.mem_dc,
+                &mut wide,
+                &mut draw_rect,
+                DT_WORDBREAK | DT_CENTER | DT_NOPREFIX,
+            );
+            let _ = SelectObject(self.mem_dc, old);
+            let _ = GdiFlush();
+        }
+
+        let mut mask = vec![0.0_f32; (tw as usize) * (th as usize)];
+        for dy in 0..(th as usize) {
+            let row_off = dy * stride;
+            let dst_row = dy * (tw as usize);
+            for dx in 0..(tw as usize) {
+                let px_off = row_off + dx * 4;
+                // SAFETY: `dx < tw <= self.width` and `dy < th <= self.height`.
+                let cov_u8 = unsafe {
+                    let p = (self.bits as *const u8).add(px_off);
+                    let b = u16::from(*p);
+                    let g = u16::from(*p.add(1));
+                    let r = u16::from(*p.add(2));
+                    ((b + g + r) / 3) as u8
+                };
+                if cov_u8 > 0 {
+                    mask[dst_row + dx] = (f32::from(cov_u8) / 255.0).powf(1.35);
+                }
+            }
+        }
+
+        canvas.composite_subtitle_mask(
+            &mask,
+            tw,
+            th,
+            rect.x,
+            rect.y,
+            fg_color,
+            subtitle_style,
+        );
+    }
+
     fn draw_text_with_flags(
         &mut self,
         canvas: &mut PremulCanvas,
@@ -1432,35 +1513,56 @@ impl OverlayState {
         }
 
         if !used_liquid_glass {
-            let max_bg_alpha: f32 = if dark { 232.0 } else { 244.0 };
-            let bg_alpha = (opacity * max_bg_alpha).round().clamp(0.0, 255.0) as u8;
-            let border_alpha = (opacity * if dark { 44.0 } else { 36.0 })
-                .round()
-                .clamp(0.0, 255.0) as u8;
-            let panel_bg = if dark {
-                Rgba::new(0x14, 0x15, 0x1B, bg_alpha)
-            } else {
-                Rgba::new(0xFF, 0xFF, 0xFF, bg_alpha)
-            };
-            let panel_border = (border_alpha > 0).then(|| {
-                if dark {
-                    Rgba::new(0xFF, 0xFF, 0xFF, border_alpha)
-                } else {
-                    Rgba::new(0x1A, 0x1C, 0x1F, border_alpha)
-                }
-            });
-            self.panel_canvas.reset(w, h);
-            if bg_alpha > 0 || panel_border.is_some() {
+            let sub_style = self.config.subtitle_style.as_str();
+            let is_caption_box = sub_style == "box" && opacity < 0.05;
+            if is_caption_box {
+                // Classic broadcast / YouTube closed-caption semi-transparent dark pill box.
+                self.panel_canvas.reset(w, h);
                 self.panel_canvas.fill_rounded_rect(
                     LocalRect::new(0, 0, w, h),
-                    PANEL_RADIUS,
-                    panel_bg,
-                    panel_border,
+                    10.0,
+                    Rgba::new(0x0A, 0x0A, 0x0F, 206),
+                    None,
                 );
+            } else {
+                let max_bg_alpha: f32 = if dark { 232.0 } else { 244.0 };
+                let bg_alpha = (opacity * max_bg_alpha).round().clamp(0.0, 255.0) as u8;
+                let border_alpha = (opacity * if dark { 44.0 } else { 36.0 })
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+                let panel_bg = if dark {
+                    Rgba::new(0x14, 0x15, 0x1B, bg_alpha)
+                } else {
+                    Rgba::new(0xFF, 0xFF, 0xFF, bg_alpha)
+                };
+                let panel_border = (border_alpha > 0).then(|| {
+                    if dark {
+                        Rgba::new(0xFF, 0xFF, 0xFF, border_alpha)
+                    } else {
+                        Rgba::new(0x1A, 0x1C, 0x1F, border_alpha)
+                    }
+                });
+                self.panel_canvas.reset(w, h);
+                if bg_alpha > 0 || panel_border.is_some() {
+                    self.panel_canvas.fill_rounded_rect(
+                        LocalRect::new(0, 0, w, h),
+                        PANEL_RADIUS,
+                        panel_bg,
+                        panel_border,
+                    );
+                }
             }
         }
 
-        let fg_color = if dark {
+        let has_subtitle_style = matches!(
+            self.config.subtitle_style.as_str(),
+            "outline" | "box" | "shadow"
+        );
+        let fg_color = if has_subtitle_style {
+            // Subtitles always use crisp bright white glyphs over black outline / caption box / shadow
+            // so they remain cinema-legible across both light and dark desktop windows.
+            Rgba::rgb(0xFF, 0xFF, 0xFF)
+        } else if dark {
             Rgba::rgb(0xF5, 0xF6, 0xF8)
         } else {
             Rgba::rgb(0x1A, 0x1C, 0x1F)
@@ -1471,38 +1573,49 @@ impl OverlayState {
         {
             let text_w = w.saturating_sub((2 * PANEL_PADDING_X) as u32).max(1);
             let text_h = h.saturating_sub((2 * PANEL_PADDING_Y) as u32).max(1);
-            if opacity < 0.55 || used_liquid_glass {
-                let shadow_factor = if used_liquid_glass {
-                    ((1.0 - opacity * 0.65) * 0.85).clamp(0.28, 0.85)
-                } else {
-                    ((0.55 - opacity) / 0.55).clamp(0.0, 1.0)
-                };
-                let shadow_alpha = (shadow_factor * 155.0).round().clamp(0.0, 155.0) as u8;
-                if shadow_alpha > 0 {
-                    let shadow_color = if dark {
-                        Rgba::new(0x00, 0x00, 0x00, shadow_alpha)
-                    } else {
-                        Rgba::new(0xFF, 0xFF, 0xFF, shadow_alpha)
-                    };
-                    let shadow_rect =
-                        LocalRect::new(PANEL_PADDING_X, PANEL_PADDING_Y + 1, text_w, text_h);
-                    self.text_mask.draw_wrapped_text_into_canvas(
-                        &mut self.panel_canvas,
-                        &self.panel_text,
-                        shadow_rect,
-                        font,
-                        shadow_color,
-                    );
-                }
-            }
             let text_rect = LocalRect::new(PANEL_PADDING_X, PANEL_PADDING_Y, text_w, text_h);
-            self.text_mask.draw_wrapped_text_into_canvas(
-                &mut self.panel_canvas,
-                &self.panel_text,
-                text_rect,
-                font,
-                fg_color,
-            );
+            if has_subtitle_style {
+                self.text_mask.draw_wrapped_subtitle_into_canvas(
+                    &mut self.panel_canvas,
+                    &self.panel_text,
+                    text_rect,
+                    font,
+                    fg_color,
+                    self.config.subtitle_style.as_str(),
+                );
+            } else {
+                if opacity < 0.55 || used_liquid_glass {
+                    let shadow_factor = if used_liquid_glass {
+                        ((1.0 - opacity * 0.65) * 0.85).clamp(0.28, 0.85)
+                    } else {
+                        ((0.55 - opacity) / 0.55).clamp(0.0, 1.0)
+                    };
+                    let shadow_alpha = (shadow_factor * 155.0).round().clamp(0.0, 155.0) as u8;
+                    if shadow_alpha > 0 {
+                        let shadow_color = if dark {
+                            Rgba::new(0x00, 0x00, 0x00, shadow_alpha)
+                        } else {
+                            Rgba::new(0xFF, 0xFF, 0xFF, shadow_alpha)
+                        };
+                        let shadow_rect =
+                            LocalRect::new(PANEL_PADDING_X, PANEL_PADDING_Y + 1, text_w, text_h);
+                        self.text_mask.draw_wrapped_text_into_canvas(
+                            &mut self.panel_canvas,
+                            &self.panel_text,
+                            shadow_rect,
+                            font,
+                            shadow_color,
+                        );
+                    }
+                }
+                self.text_mask.draw_wrapped_text_into_canvas(
+                    &mut self.panel_canvas,
+                    &self.panel_text,
+                    text_rect,
+                    font,
+                    fg_color,
+                );
+            }
         }
 
         let fade_alpha = (self.animator.alpha_logical.clamp(0.0, 1.0) * 255.0).round() as u8;

@@ -1,9 +1,8 @@
 // General Tab: Pinned quick left column (Audio Input, Hotkey) + scrollable right column (Speech, Behavior).
 import { Theme } from "@app-theme/theme.slint";
 import { Button, ButtonKind, Dropdown, ProgressLine, Slider, TabList, Toggle, CompactRow } from "@damt-ui/kit.slint";
-import { LanguageOption } from "types.slint";
-import { FlagDropdown, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
-import { Icons, PhIcon, HoverTooltip } from "icons.slint";
+import { LanguageOption, QualityOption } from "types.slint";
+import { FlagDropdown, QualityDropdown, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
 
 export component GeneralTab inherits Rectangle {
     in property <length> window-height: 560px;
@@ -19,10 +18,9 @@ export component GeneralTab inherits Rectangle {
     in property <[LanguageOption]> language-options: [];
     in-out property <int> language-index: 0;
     in-out property <string> language-warning: "";
-    in property <[string]> quality-options: ["Fast · 190 MB", "Balanced · 330 MB", "High · 750 MB", "Best · 1.5 GB"];
+    in property <[QualityOption]> quality-options: [];
     in-out property <int> quality-index: 3;
     in-out property <string> quality-detail: "";
-    in-out property <bool> quality-is-recommended: false;
     in-out property <bool> quality-downloading: false;
     in-out property <float> quality-download-progress: 0.0;
     in-out property <bool> quality-has-error: false;
@@ -212,10 +210,20 @@ export component GeneralTab inherits Rectangle {
 
                 SectionCard {
                     title: "SPEECH";
-                    StackedSettingRow {
-                        label: "Language";
-                        help: "Transcription language";
+                    HorizontalLayout {
+                        spacing: Theme.space-10;
+                        Text {
+                            width: 78px * Theme.scale;
+                            horizontal-stretch: 0;
+                            text: "Language";
+                            font-size: Theme.font-size-base;
+                            font-weight: 500;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
                         FlagDropdown {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
                             model: root.language-options;
                             current-index <=> root.language-index;
                             window-height: root.window-height;
@@ -223,17 +231,30 @@ export component GeneralTab inherits Rectangle {
                             selected(i) => { root.language-selected(i); }
                         }
                     }
-                    StackedSettingRow {
-                        label: "Quality";
-                        help: "Balances accuracy and speed for this language (downloads automatically if needed)";
-                        Dropdown {
-                            model: root.quality-options;
-                            current-index <=> root.quality-index;
-                            window-height: root.window-height;
-                            accessible-name: "Quality";
-                            selected(i) => { root.quality-selected(i); }
+                    VerticalLayout {
+                        spacing: 6px;
+                        HorizontalLayout {
+                            spacing: Theme.space-10;
+                            Text {
+                                width: 78px * Theme.scale;
+                                horizontal-stretch: 0;
+                                text: "Quality";
+                                font-size: Theme.font-size-base;
+                                font-weight: 500;
+                                color: Theme.text;
+                                vertical-alignment: center;
+                            }
+                            QualityDropdown {
+                                horizontal-stretch: 1;
+                                model: root.quality-options;
+                                current-index <=> root.quality-index;
+                                window-height: root.window-height;
+                                accessible-name: "Quality";
+                                selected(i) => { root.quality-selected(i); }
+                            }
                         }
                         if root.quality-downloading : VerticalLayout {
+                            padding-left: 78px * Theme.scale + Theme.space-10;
                             spacing: 6px;
                             ProgressLine {
                                 progress: root.quality-download-progress;
@@ -259,42 +280,12 @@ export component GeneralTab inherits Rectangle {
                             }
                         }
                         if !root.quality-downloading && root.quality-detail != "" : HorizontalLayout {
-                            spacing: 5px * Theme.scale;
-                            alignment: start;
-                            if root.quality-is-recommended && !root.quality-has-error : Rectangle {
-                                width: 16px * Theme.scale;
-                                height: q-detail-2col.preferred-height;
-                                q-rec-2col := Rectangle {
-                                    width: 16px * Theme.scale;
-                                    height: 16px * Theme.scale;
-                                    y: (parent.height - self.height) / 2;
-                                    PhIcon {
-                                        glyph: Icons.seal-check;
-                                        size: 14px;
-                                        icon-color: Theme.accent-text;
-                                    }
-                                    TouchArea {
-                                        changed has-hover => {
-                                            if (self.has-hover) {
-                                                HoverTooltip.text = "Recommended for this PC";
-                                                HoverTooltip.anchor-x = q-rec-2col.absolute-position.x;
-                                                HoverTooltip.anchor-y = q-rec-2col.absolute-position.y;
-                                                HoverTooltip.anchor-w = q-rec-2col.width;
-                                                HoverTooltip.anchor-h = q-rec-2col.height;
-                                                HoverTooltip.visible = true;
-                                            } else if (HoverTooltip.text == "Recommended for this PC") {
-                                                HoverTooltip.visible = false;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            q-detail-2col := Text {
+                            padding-left: 78px * Theme.scale + Theme.space-10;
+                            Text {
                                 horizontal-stretch: 1;
                                 text: root.quality-detail;
                                 font-size: Theme.font-size-xs;
                                 color: root.quality-has-error ? Theme.error : Theme.text-muted;
-                                vertical-alignment: center;
                                 wrap: word-wrap;
                             }
                         }
@@ -466,10 +457,20 @@ export component GeneralTab inherits Rectangle {
 
             SectionCard {
                 title: "SPEECH";
-                StackedSettingRow {
-                    label: "Language";
-                    help: "Transcription language";
+                HorizontalLayout {
+                    spacing: Theme.space-10;
+                    Text {
+                        width: 78px * Theme.scale;
+                        horizontal-stretch: 0;
+                        text: "Language";
+                        font-size: Theme.font-size-base;
+                        font-weight: 500;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
                     FlagDropdown {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
                         model: root.language-options;
                         current-index <=> root.language-index;
                         window-height: root.window-height;
@@ -477,17 +478,30 @@ export component GeneralTab inherits Rectangle {
                         selected(i) => { root.language-selected(i); }
                     }
                 }
-                StackedSettingRow {
-                    label: "Quality";
-                    help: "Balances accuracy and speed for this language (downloads automatically if needed)";
-                    Dropdown {
-                        model: root.quality-options;
-                        current-index <=> root.quality-index;
-                        window-height: root.window-height;
-                        accessible-name: "Quality";
-                        selected(i) => { root.quality-selected(i); }
+                VerticalLayout {
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: Theme.space-10;
+                        Text {
+                            width: 78px * Theme.scale;
+                            horizontal-stretch: 0;
+                            text: "Quality";
+                            font-size: Theme.font-size-base;
+                            font-weight: 500;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        QualityDropdown {
+                            horizontal-stretch: 1;
+                            model: root.quality-options;
+                            current-index <=> root.quality-index;
+                            window-height: root.window-height;
+                            accessible-name: "Quality";
+                            selected(i) => { root.quality-selected(i); }
+                        }
                     }
                     if root.quality-downloading : VerticalLayout {
+                        padding-left: 78px * Theme.scale + Theme.space-10;
                         spacing: 6px;
                         ProgressLine {
                             progress: root.quality-download-progress;
@@ -513,42 +527,12 @@ export component GeneralTab inherits Rectangle {
                         }
                     }
                     if !root.quality-downloading && root.quality-detail != "" : HorizontalLayout {
-                        spacing: 5px * Theme.scale;
-                        alignment: start;
-                        if root.quality-is-recommended && !root.quality-has-error : Rectangle {
-                            width: 16px * Theme.scale;
-                            height: q-detail-1col.preferred-height;
-                            q-rec-1col := Rectangle {
-                                width: 16px * Theme.scale;
-                                height: 16px * Theme.scale;
-                                y: (parent.height - self.height) / 2;
-                                PhIcon {
-                                    glyph: Icons.seal-check;
-                                    size: 14px;
-                                    icon-color: Theme.accent-text;
-                                }
-                                TouchArea {
-                                    changed has-hover => {
-                                        if (self.has-hover) {
-                                            HoverTooltip.text = "Recommended for this PC";
-                                            HoverTooltip.anchor-x = q-rec-1col.absolute-position.x;
-                                            HoverTooltip.anchor-y = q-rec-1col.absolute-position.y;
-                                            HoverTooltip.anchor-w = q-rec-1col.width;
-                                            HoverTooltip.anchor-h = q-rec-1col.height;
-                                            HoverTooltip.visible = true;
-                                        } else if (HoverTooltip.text == "Recommended for this PC") {
-                                            HoverTooltip.visible = false;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        q-detail-1col := Text {
+                        padding-left: 78px * Theme.scale + Theme.space-10;
+                        Text {
                             horizontal-stretch: 1;
                             text: root.quality-detail;
                             font-size: Theme.font-size-xs;
                             color: root.quality-has-error ? Theme.error : Theme.text-muted;
-                            vertical-alignment: center;
                             wrap: word-wrap;
                         }
                     }
