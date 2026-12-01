@@ -589,7 +589,10 @@ mod tests {
         assert!((cfg.pill_scale - 1.4).abs() < 1e-9);
         assert!((cfg.pill_opacity - 0.3).abs() < 1e-9);
         assert!((cfg.panel_opacity - 1.0).abs() < 1e-9);
-        assert_eq!(cfg.panel_blur, 45);
+        assert_eq!(
+            cfg.panel_blur,
+            eqho_core::settings::DEFAULT_OVERLAY_PANEL_BLUR as u8
+        );
         assert_eq!(cfg.font_size, 28);
         assert_eq!(cfg.font_family, "segoe");
         assert_eq!(cfg.font_style, "regular");

@@ -158,6 +158,7 @@ fn paint3(col: [f32; 3], target: [f32; 3], factor: [f32; 3]) -> [f32; 3] {
     ]
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_pixels<F>(
     w: u32,
     h: u32,
@@ -165,6 +166,7 @@ fn render_pixels<F>(
     level: f32,
     light: f32,
     voice: Option<(f32, f32, f32)>,
+    backdrop_bgra: Option<&[u8]>,
     mut emit: F,
 ) where
     F: FnMut([f32; 3], f32),
@@ -177,6 +179,8 @@ fn render_pixels<F>(
     let aspect = wf / hf;
     let lvl = level.clamp(0.0, 1.0);
     let light = light.clamp(0.0, 1.0);
+    let expected_bg = (w as usize).saturating_mul(h as usize).saturating_mul(4);
+    let backdrop = backdrop_bgra.filter(|buf| buf.len() >= expected_bg);
 
     let r = 0.36 + 0.015 * (t * 1.6).sin() + 0.045 * lvl;
     let hw = (aspect * 0.5 - r - 0.05).max(0.0);
@@ -224,6 +228,18 @@ fn render_pixels<F>(
             let wy = uvy + 0.22 * (1.9 * uvx + t * 0.27).sin();
             let drift = 0.5 + 0.5 * (2.1 * wx + 2.6 * wy + t * 0.21).sin();
             let mut col = mix3(body, tint, drift * 0.55);
+            if let Some(bg) = backdrop {
+                let bi = ((y as usize) * (w as usize) + (x as usize)) * 4;
+                let bg_rgb = [
+                    f32::from(bg[bi + 2]) / 255.0,
+                    f32::from(bg[bi + 1]) / 255.0,
+                    f32::from(bg[bi]) / 255.0,
+                ];
+                // Frosted Apple-glass pill body: let blurred & refracted desktop colors shine
+                // softly through both dark obsidian glass and light crystal glass capsules.
+                let glass_tint_mix = mix(0.42, 0.48, light);
+                col = mix3(bg_rgb, col, glass_tint_mix);
+            }
 
             let (c1, c2) = if let Some((ref m1, ref m2)) = curves {
                 let xi = x as usize;
@@ -330,7 +346,7 @@ pub fn render_rgb(
     voice: Option<(f32, f32, f32)>,
 ) -> Vec<u8> {
     let mut out = Vec::with_capacity((w as usize) * (h as usize) * 3);
-    render_pixels(w, h, t, level, light, voice, |col, mask| {
+    render_pixels(w, h, t, level, light, voice, None, |col, mask| {
         for i in 0..3 {
             let v = bg[i] * (1.0 - mask) + col[i] * mask;
             out.push((v.clamp(0.0, 1.0) * 255.0) as u8);
@@ -349,9 +365,26 @@ pub fn render_premul_bgra(
     opacity: f32,
     voice: Option<(f32, f32, f32)>,
 ) -> Vec<u8> {
+    render_premul_bgra_with_backdrop(w, h, t, level, light, opacity, voice, None)
+}
+
+/// Render premultiplied BGRA8 for Win32 `UpdateLayeredWindow`, optionally blending a live
+/// Gaussian-blurred & refracted BGRA8 desktop backdrop inside the pill's frosted glass body
+/// in both Dark and Light themes.
+#[allow(clippy::too_many_arguments)]
+pub fn render_premul_bgra_with_backdrop(
+    w: u32,
+    h: u32,
+    t: f32,
+    level: f32,
+    light: f32,
+    opacity: f32,
+    voice: Option<(f32, f32, f32)>,
+    backdrop_bgra: Option<&[u8]>,
+) -> Vec<u8> {
     let op = opacity.clamp(0.0, 1.0);
     let mut out = Vec::with_capacity((w as usize) * (h as usize) * 4);
-    render_pixels(w, h, t, level, light, voice, |col, mask| {
+    render_pixels(w, h, t, level, light, voice, backdrop_bgra, |col, mask| {
         let alpha = (mask * op).clamp(0.0, 1.0);
         let a_u8 = (alpha * 255.0) as u8;
         let b_u8 = ((col[2].clamp(0.0, 1.0) * alpha * 255.0) as u8).min(a_u8);

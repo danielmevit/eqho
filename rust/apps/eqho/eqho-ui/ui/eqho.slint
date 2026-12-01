@@ -78,6 +78,13 @@ export component DashboardWindow inherits Window {
     in property <[LanguageOption]> language-options: [];
     in-out property <int> language-index: 0;
     in-out property <string> language-warning: "";
+    in property <[string]> quality-options: ["Fast · 190 MB", "Balanced · 330 MB", "High · 750 MB", "Best · 1.5 GB"];
+    in-out property <int> quality-index: 3;
+    in-out property <string> quality-detail: "";
+    in-out property <bool> quality-is-recommended: false;
+    in-out property <bool> quality-downloading: false;
+    in-out property <float> quality-download-progress: 0.0;
+    in-out property <bool> quality-has-error: false;
     in-out property <string> initial-prompt: "";
     in-out property <bool> format-cleanup: true;
     in-out property <bool> sound-feedback: true;
@@ -93,6 +100,8 @@ export component DashboardWindow inherits Window {
     callback hotkey-capture-key(bool, bool, bool, bool, string) -> bool;
     callback hotkey-mode-changed(int);
     callback language-selected(int);
+    callback quality-selected(int);
+    callback cancel-quality-download();
     callback initial-prompt-changed(string);
     callback format-cleanup-toggled(bool);
     callback sound-feedback-toggled(bool);
@@ -159,7 +168,7 @@ export component DashboardWindow inherits Window {
     in-out property <int> overlay-pill-scale-pct: 80;
     in-out property <int> overlay-see-through-pct: 5;
     in-out property <int> overlay-panel-see-through-pct: 35;
-    in-out property <int> overlay-panel-blur-pct: 45;
+    in-out property <int> overlay-panel-blur-pct: 0;
     in-out property <int> overlay-font-size: 14;
     in-out property <int> overlay-font-family-index: 0;
     in-out property <int> overlay-font-style-index: 0;
@@ -359,6 +368,13 @@ export component DashboardWindow inherits Window {
                 language-options: root.language-options;
                 language-index <=> root.language-index;
                 language-warning <=> root.language-warning;
+                quality-options: root.quality-options;
+                quality-index <=> root.quality-index;
+                quality-detail <=> root.quality-detail;
+                quality-is-recommended <=> root.quality-is-recommended;
+                quality-downloading <=> root.quality-downloading;
+                quality-download-progress <=> root.quality-download-progress;
+                quality-has-error <=> root.quality-has-error;
                 initial-prompt <=> root.initial-prompt;
                 format-cleanup <=> root.format-cleanup;
                 sound-feedback <=> root.sound-feedback;
@@ -374,6 +390,8 @@ export component DashboardWindow inherits Window {
                 hotkey-capture-key(c, a, s, m, t) => { root.hotkey-capture-key(c, a, s, m, t) }
                 hotkey-mode-changed(i) => { root.hotkey-mode-changed(i); }
                 language-selected(i) => { root.language-selected(i); }
+                quality-selected(i) => { root.quality-selected(i); }
+                cancel-quality-download => { root.cancel-quality-download(); }
                 initial-prompt-changed(s) => { root.initial-prompt-changed(s); }
                 format-cleanup-toggled(b) => { root.format-cleanup-toggled(b); }
                 sound-feedback-toggled(b) => { root.sound-feedback-toggled(b); }

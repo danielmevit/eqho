@@ -110,6 +110,18 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         "System Default".into(),
         "Microphone Array (Realtek(R) High Definition Audio)".into(),
     ])));
+    eqho_ui::sync_quality_picker_to_window(
+        &win,
+        "en",
+        "distil-large-v3",
+        &["distil-large-v3", "distil-medium.en", "large-v3-turbo", "tiny"],
+        None,
+        None,
+        0.0,
+        "",
+        None,
+        eqho_core::modelpick::HardwareSpecs::from_class(HardwareClass::Gpu),
+    );
     // Exercise all model card states simultaneously in the visible 2x2 English grid:
     // Active (distil-large-v3), Cached/Ready (distil-medium.en), Not downloaded (distil-small.en),
     // and Downloading (small.en-q5).
@@ -531,7 +543,8 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         560,
     );
 
-    // 6b. UI Zoom responsiveness matrix (100%, 125%, 150%, 175%, 200% on General with long mic name + Settings -> Overlay)
+    // 6b. Fixed-window (940x560) UI Zoom matrix (100%, 125%, 150%, 175%, 200%) proving UI scales
+    // cleanly inside the user's existing window box without resizing the window frame.
     win.set_store_build(false);
     win.set_onboarding_active(false);
     win.set_active_tab("general".into());
@@ -544,8 +557,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         ("175", 1.75_f64),
         ("200", 2.0_f64),
     ] {
-        let (w, h) = ui_window_size_for_scale(ui_scale);
-        let (wu, hu) = (w as u32, h as u32);
+        let (wu, hu) = (940u32, 560u32);
         win.global::<Theme>().set_scale(ui_zoom_factor(ui_scale));
         win.set_settings_open(false);
         let frame = render_dashboard_rgba(&window_adapter, &win, wu, hu, true);
@@ -557,7 +569,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             wu,
             hu,
         );
-        if tag == "150" || tag == "200" {
+        if tag == "175" || tag == "200" {
             win.set_settings_open(true);
             win.set_settings_section("overlay".into());
             win.set_overlay_has_custom_preset(true);
@@ -575,6 +587,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             win.set_settings_open(false);
         }
     }
+    let _ = ui_window_size_for_scale(1.25);
     win.global::<Theme>().set_scale(1.0);
 
     // 7. Real high-resolution iridescent floating pills straight from `eqho_core::pillfx`

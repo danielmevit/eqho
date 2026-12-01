@@ -45,6 +45,7 @@ use windows::core::PCWSTR;
 use crate::canvas::PremulCanvas;
 use crate::liquid_glass::{
     LIQUID_GLASS_PAD, LiquidGlassParams, LiquidGlassScratch, render_liquid_glass,
+    render_pill_glass_backdrop,
 };
 use crate::pure::{
     self, FRAME_MS, OverlayConfig, OverlayRect, PANEL_MAX_W, PANEL_PADDING_X, PANEL_PADDING_Y,
@@ -473,6 +474,14 @@ struct OverlayState {
     recovery_hwnd: HWND,
     backdrop_capture: BackdropCapture,
     glass_scratch: LiquidGlassScratch,
+    pill_capture_excluded: bool,
+    pill_glass_bg: Vec<u8>,
+    pill_glass_x: i32,
+    pill_glass_y: i32,
+    pill_glass_w: u32,
+    pill_glass_h: u32,
+    pill_glass_dark: bool,
+    last_pill_glass_refresh: Instant,
     panel_capture_excluded: bool,
     panel_affinity_wanted: bool,
     popup_capture_excluded: bool,
@@ -1612,6 +1621,49 @@ impl OverlayState {
         (a * ratio * 255.0).round().clamp(0.0, 240.0) as u8
     }
 
+    fn refresh_pill_glass_backdrop(&mut self, force: bool) {
+        if !self.pill_capture_excluded {
+            self.pill_glass_bg.clear();
+            return;
+        }
+        let w = self.pill_rect.width;
+        let h = self.pill_rect.height;
+        if w == 0 || h == 0 {
+            return;
+        }
+        let now = Instant::now();
+        let dims_changed = self.pill_glass_x != self.pill_rect.x
+            || self.pill_glass_y != self.pill_rect.y
+            || self.pill_glass_w != w
+            || self.pill_glass_h != h
+            || self.pill_glass_dark != self.config.dark_theme
+            || self.pill_glass_bg.len() != (w as usize) * (h as usize) * 4;
+        if !force
+            && !dims_changed
+            && now.duration_since(self.last_pill_glass_refresh) < Duration::from_millis(50)
+        {
+            return;
+        }
+        let pad = 16u32;
+        if let Some(bg) = self.backdrop_capture.capture_padded(self.pill_rect, pad) {
+            render_pill_glass_backdrop(
+                &mut self.pill_glass_bg,
+                &mut self.glass_scratch,
+                bg,
+                pad,
+                w,
+                h,
+                self.config.dark_theme,
+            );
+            self.pill_glass_x = self.pill_rect.x;
+            self.pill_glass_y = self.pill_rect.y;
+            self.pill_glass_w = w;
+            self.pill_glass_h = h;
+            self.pill_glass_dark = self.config.dark_theme;
+            self.last_pill_glass_refresh = now;
+        }
+    }
+
     fn render_pill_frame(&mut self, dt_s: f32) {
         let frame = self.animator.step(dt_s, self.config.show_level);
         let _ = self.animator.step_fade(dt_s);
@@ -1622,8 +1674,12 @@ impl OverlayState {
             return;
         }
 
+        self.refresh_pill_glass_backdrop(false);
+
         let light = if self.config.dark_theme { 0.0 } else { 1.0 };
-        let rendered = eqho_core::pillfx::render_premul_bgra(
+        let expected_bg = (w as usize) * (h as usize) * 4;
+        let bg_opt = (self.pill_glass_bg.len() == expected_bg).then_some(self.pill_glass_bg.as_slice());
+        let rendered = eqho_core::pillfx::render_premul_bgra_with_backdrop(
             w,
             h,
             frame.phase,
@@ -1631,6 +1687,7 @@ impl OverlayState {
             light,
             1.0,
             frame.wave,
+            bg_opt,
         );
         self.pill_dib.present(
             self.pill_hwnd,
@@ -2767,6 +2824,7 @@ fn run_overlay_thread(
 
     // Exclude glass-backed layered windows from DWM screen capture (`WDA_EXCLUDEFROMCAPTURE`) so
     // live `BitBlt` samples the real desktop directly beneath them without hiding or flickering.
+    let pill_capture_excluded = set_capture_excluded(pill_hwnd, true);
     let panel_affinity_wanted = config.panel_blur > 0;
     let panel_capture_excluded =
         panel_affinity_wanted && set_capture_excluded(panel_hwnd, true);
@@ -2788,6 +2846,14 @@ fn run_overlay_thread(
         recovery_hwnd,
         backdrop_capture: BackdropCapture::new(),
         glass_scratch: LiquidGlassScratch::default(),
+        pill_capture_excluded,
+        pill_glass_bg: Vec::new(),
+        pill_glass_x: i32::MIN,
+        pill_glass_y: i32::MIN,
+        pill_glass_w: 0,
+        pill_glass_h: 0,
+        pill_glass_dark: true,
+        last_pill_glass_refresh: now,
         panel_capture_excluded,
         panel_affinity_wanted,
         popup_capture_excluded,

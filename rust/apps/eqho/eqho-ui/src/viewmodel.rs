@@ -24,6 +24,203 @@ use crate::{
 const UI_SCALE_LEVELS: [f64; 5] = [1.0, 1.25, 1.5, 1.75, 2.0];
 const THEME_MODES: [&str; 3] = ["light", "dark", "system"];
 
+/// Ordered 4-tier plain-English Quality mapping for English (`en`).
+pub const QUALITY_TIERS_EN: [(&str, &str, &str); 4] = [
+    ("small.en-q5", "Fast", "Fastest · runs smoothly on any CPU"),
+    ("distil-small.en", "Balanced", "Quick & accurate for everyday dictation"),
+    ("distil-medium.en", "High", "Sharper accuracy · great on mid-range GPUs"),
+    ("distil-large-v3", "Best", "Highest English accuracy · best on GPU"),
+];
+
+/// Ordered 4-tier plain-English Quality mapping for all other languages (`!= "en"`).
+pub const QUALITY_TIERS_MULTI: [(&str, &str, &str); 4] = [
+    ("base-q5", "Fast", "Ultra-light · runs fast on any CPU"),
+    ("small-q5", "Balanced", "Balanced speed & accuracy on CPU or GPU"),
+    ("large-v3-turbo-q5", "High", "Strong multilingual accuracy · compact GPU"),
+    ("large-v3-turbo", "Best", "Highest multilingual accuracy · best on GPU"),
+];
+
+/// Return the 4-tier quality table matching `lang`.
+#[must_use]
+pub fn quality_tiers_for_language(lang: &str) -> &'static [(&'static str, &'static str, &'static str); 4] {
+    if lang.eq_ignore_ascii_case("en") {
+        &QUALITY_TIERS_EN
+    } else {
+        &QUALITY_TIERS_MULTI
+    }
+}
+
+/// Resolve the Whisper model key for Quality dropdown index `tier_idx` (`0..=3`) under `lang`.
+#[must_use]
+pub fn quality_tier_model_key(lang: &str, tier_idx: i32) -> &'static str {
+    let tiers = quality_tiers_for_language(lang);
+    let idx = tier_idx.clamp(0, 3) as usize;
+    tiers[idx].0
+}
+
+/// Map any active Whisper `model_key` to its corresponding `0..=3` Quality index under `lang`.
+#[must_use]
+pub fn quality_tier_index_for_model(lang: &str, model_key: &str) -> i32 {
+    let tiers = quality_tiers_for_language(lang);
+    if let Some(pos) = tiers.iter().position(|(k, _, _)| *k == model_key) {
+        return pos as i32;
+    }
+    // Graceful fallback if the user picked a cross-category model or `tiny` in the Models tab.
+    match model_key {
+        "tiny" | "base-q5" | "small.en-q5" => 0,
+        "small-q5" | "distil-small.en" => 1,
+        "large-v3-turbo-q5" | "distil-medium.en" => 2,
+        "large-v3-turbo" | "distil-large-v3" => 3,
+        _ => 1,
+    }
+}
+
+/// View-model state for the General tab's language-linked Quality dropdown & inline download status.
+#[derive(Debug, Clone, PartialEq)]
+pub struct QualityPickerState {
+    pub options: Vec<String>,
+    pub current_index: i32,
+    pub detail_text: String,
+    pub is_recommended: bool,
+    pub is_downloading: bool,
+    pub download_progress: f32,
+    pub has_error: bool,
+}
+
+/// Build the General tab Quality dropdown labels, selection index, and contextual status line
+/// synchronized with the current language, active model, cached files, and download state.
+#[allow(clippy::too_many_arguments)]
+#[must_use]
+pub fn build_quality_picker_state(
+    lang: &str,
+    selected_key: &str,
+    cached_keys: &[&str],
+    downloading_key: Option<&str>,
+    loading_key: Option<&str>,
+    download_progress: f32,
+    download_detail: &str,
+    error_key: Option<&str>,
+    specs: HardwareSpecs,
+) -> QualityPickerState {
+    let tiers = quality_tiers_for_language(lang);
+    let recommended = if lang.eq_ignore_ascii_case("en") {
+        recommend_english_model_for_specs(specs).unwrap_or("small.en-q5")
+    } else {
+        recommend_multilingual_model_for_specs(specs)
+    };
+
+    let options: Vec<String> = tiers
+        .iter()
+        .map(|&(key, tier_name, _)| {
+            let size = model_info(key)
+                .map(|m| model_size_label(m.size_mb))
+                .unwrap_or_default();
+            let rec_tag = if key == recommended { "  ·  Recommended" } else { "" };
+            let cached_tag = if cached_keys.contains(&key) { "  ✓" } else { "" };
+            format!("{tier_name}  ·  {size}{rec_tag}{cached_tag}")
+        })
+        .collect();
+
+    // If a tier for this language is actively downloading, reflect that tier in the dropdown so
+    // clicking an un-downloaded tier stays selected while showing inline progress + Cancel.
+    let active_tier_download = downloading_key
+        .and_then(|dk| tiers.iter().position(|(k, _, _)| *k == dk).map(|pos| (pos, dk)));
+    let active_tier_error = error_key
+        .and_then(|ek| tiers.iter().position(|(k, _, _)| *k == ek).map(|pos| (pos, ek)));
+
+    let (current_index, shown_key) = if let Some((pos, dk)) = active_tier_download {
+        (pos as i32, dk)
+    } else if let Some((pos, ek)) = active_tier_error {
+        (pos as i32, ek)
+    } else {
+        let idx = quality_tier_index_for_model(lang, selected_key);
+        (idx, tiers[idx as usize].0)
+    };
+
+    let tier_desc = tiers[current_index as usize].2;
+    let is_downloading = active_tier_download.is_some();
+    let has_error = !is_downloading && active_tier_error.is_some();
+    let is_recommended = shown_key == recommended;
+
+    let detail_text = if is_downloading {
+        let name = model_short_name(shown_key);
+        if download_detail.trim().is_empty() {
+            format!("Downloading {name}…")
+        } else {
+            format!("{name} · {download_detail}")
+        }
+    } else if has_error {
+        format!(
+            "Couldn't download {} — pick again to retry",
+            model_short_name(shown_key)
+        )
+    } else if loading_key == Some(selected_key) {
+        format!("Loading {}…", model_short_name(selected_key))
+    } else if tiers.iter().any(|(k, _, _)| *k == selected_key) {
+        let status = if cached_keys.contains(&selected_key) {
+            "Ready"
+        } else {
+            "Downloads on select"
+        };
+        format!("{tier_desc} · {} ({status})", model_short_name(selected_key))
+    } else {
+        // User selected a model from the other category (e.g. Tiny or cross-language model).
+        format!(
+            "Active: {} · Pick a level above to switch",
+            model_short_name(selected_key)
+        )
+    };
+
+    QualityPickerState {
+        options,
+        current_index,
+        detail_text,
+        is_recommended,
+        is_downloading,
+        download_progress: if is_downloading {
+            download_progress.clamp(0.0, 1.0)
+        } else {
+            0.0
+        },
+        has_error,
+    }
+}
+
+/// Sync the General tab Quality dropdown & inline download status on `DashboardWindow`.
+#[allow(clippy::too_many_arguments)]
+pub fn sync_quality_picker_to_window(
+    window: &DashboardWindow,
+    lang: &str,
+    selected_key: &str,
+    cached_keys: &[&str],
+    downloading_key: Option<&str>,
+    loading_key: Option<&str>,
+    download_progress: f32,
+    download_detail: &str,
+    error_key: Option<&str>,
+    specs: HardwareSpecs,
+) {
+    let q = build_quality_picker_state(
+        lang,
+        selected_key,
+        cached_keys,
+        downloading_key,
+        loading_key,
+        download_progress,
+        download_detail,
+        error_key,
+        specs,
+    );
+    let opts: Vec<slint::SharedString> = q.options.into_iter().map(Into::into).collect();
+    window.set_quality_options(ModelRc::new(VecModel::from(opts)));
+    window.set_quality_index(q.current_index);
+    window.set_quality_detail(q.detail_text.into());
+    window.set_quality_is_recommended(q.is_recommended);
+    window.set_quality_downloading(q.is_downloading);
+    window.set_quality_download_progress(q.download_progress);
+    window.set_quality_has_error(q.has_error);
+}
+
 /// Extract the short display name from a model's full label (e.g. `"Distil Large v3"`).
 pub fn model_short_name(model_key: &str) -> String {
     model_info(model_key)
@@ -1103,5 +1300,55 @@ mod tests {
 
         s.save_custom_overlay_preset();
         assert_eq!(detect_active_overlay_preset(&s), "custom");
+    }
+
+    #[test]
+    fn quality_picker_maps_english_and_multilingual_tiers_and_download_state() {
+        let gpu_high = HardwareSpecs {
+            gpu_vram_mb: 12 * 1024,
+            cpu_threads: 12,
+            cpu_fast_simd: true,
+            available_ram_mb: Some(32 * 1024),
+        };
+        assert_eq!(quality_tier_model_key("en", 0), "small.en-q5");
+        assert_eq!(quality_tier_model_key("en", 3), "distil-large-v3");
+        assert_eq!(quality_tier_model_key("bg", 0), "base-q5");
+        assert_eq!(quality_tier_model_key("bg", 3), "large-v3-turbo");
+
+        let en_state = build_quality_picker_state(
+            "en",
+            "distil-large-v3",
+            &["distil-large-v3", "small.en-q5"],
+            None,
+            None,
+            0.0,
+            "",
+            None,
+            gpu_high,
+        );
+        assert_eq!(en_state.current_index, 3);
+        assert!(en_state.is_recommended);
+        assert!(!en_state.is_downloading);
+        assert!(en_state.options[3].contains("Recommended"));
+        assert!(en_state.options[3].contains('✓'));
+        assert!(en_state.options[0].contains('✓'));
+        assert!(!en_state.options[2].contains('✓'));
+
+        // Active download highlights the tier being downloaded and exposes progress.
+        let dl_state = build_quality_picker_state(
+            "es",
+            "base-q5",
+            &["base-q5"],
+            Some("large-v3-turbo-q5"),
+            None,
+            0.45,
+            "Downloading 45%",
+            None,
+            gpu_high,
+        );
+        assert_eq!(dl_state.current_index, 2);
+        assert!(dl_state.is_downloading);
+        assert!((dl_state.download_progress - 0.45).abs() < 1e-6);
+        assert!(dl_state.detail_text.contains("Downloading 45%"));
     }
 }

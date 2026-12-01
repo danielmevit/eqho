@@ -43,7 +43,7 @@ use eqho_ui::{
     onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, parse_paste_rules_text, parse_replacements_text,
     render_flag_rgba, split_model_cards, status_summary_title, sync_overlay_settings_to_window,
-    theme_mode_key, ui_scale_value, ui_window_size_for_scale, ui_zoom_factor, volume_duck_key,
+    theme_mode_key, ui_scale_value, ui_zoom_factor, volume_duck_key,
     wordmark_image,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -362,6 +362,22 @@ impl AppUiSink {
                 let (en_cards, multi_cards) = split_model_cards(cards);
                 dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
                 dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
+                eqho_ui::sync_quality_picker_to_window(
+                    &dash,
+                    &settings.language,
+                    &settings.model_size,
+                    &cached,
+                    snap.downloading_key.as_deref(),
+                    snap.loading_key.as_deref(),
+                    snap.download_progress,
+                    &snap.download_detail,
+                    snap.download_error_key.as_deref(),
+                    specs,
+                );
+                dash.set_language_warning(
+                    language_warning_text_for_specs(&settings.language, &settings.model_size, specs)
+                        .into(),
+                );
                 dash.set_window_title(
                     dashboard_window_title(&settings.model_size, snap.is_dictating).into(),
                 );
@@ -1059,6 +1075,18 @@ impl AppController {
         let (en_cards, multi_cards) = split_model_cards(cards);
         dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
         dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
+        eqho_ui::sync_quality_picker_to_window(
+            dash,
+            &s.language,
+            &s.model_size,
+            &cached,
+            snap.downloading_key.as_deref(),
+            snap.loading_key.as_deref(),
+            snap.download_progress,
+            &snap.download_detail,
+            snap.download_error_key.as_deref(),
+            self.hw_specs,
+        );
         dash.set_window_title(dashboard_window_title(&s.model_size, snap.is_dictating).into());
         self.refresh_onboarding_models(None);
     }
@@ -1481,20 +1509,17 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
                 dash.set_recovery_text(recovery.into());
                 dash.set_recovery_paste_target(recovery_target.into());
 
-                // Clamp initial logical window size (scaled by UI Zoom) to the active monitor work
-                // area so the window and onboarding footer never slip behind the taskbar at high DPI.
-                let (desired_w, desired_h) = ui_window_size_for_scale(s.ui_scale);
+                // Keep default 940x560 dashboard window box (only clamping down if the active
+                // monitor work area is smaller), so UI Zoom scales the UI inside the window rather
+                // than changing the window frame size.
                 if let Some(work) = c.damt_platform.active_screen().active_screen_bounds() {
                     let scale = dash.window().scale_factor().max(1.0);
                     let max_w = ((work.width as f32 / scale) - 32.0).max(600.0);
                     let max_h = ((work.height as f32 / scale) - 48.0).max(420.0);
-                    let target_w = desired_w.min(max_w);
-                    let target_h = desired_h.min(max_h);
-                    dash.window()
-                        .set_size(slint::LogicalSize::new(target_w, target_h));
-                } else if (desired_w - 940.0).abs() > 1.0 || (desired_h - 560.0).abs() > 1.0 {
-                    dash.window()
-                        .set_size(slint::LogicalSize::new(desired_w, desired_h));
+                    if max_w < 940.0 || max_h < 560.0 {
+                        dash.window()
+                            .set_size(slint::LogicalSize::new(940.0_f32.min(max_w), 560.0_f32.min(max_h)));
+                    }
                 }
             }
             c.refresh_models();
@@ -1977,8 +2002,68 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     language_warning_text_for_specs(code, &model_size, c.hw_specs).into(),
                 );
             }
+            c.refresh_models();
             let rec_key = recommend_model_for_specs(c.hw_specs, code);
             c.refresh_onboarding_models(Some(rec_key));
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_quality_selected(move |tier_idx| {
+            let (lang, model_key, is_cached) = {
+                let c = ctrl_w.borrow();
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let lang = s.language.clone();
+                let key = eqho_ui::quality_tier_model_key(&lang, tier_idx).to_owned();
+                let model_dir = s.resolve_model_dir();
+                let cached = whispercpp_model_path(&model_dir, &key)
+                    .metadata()
+                    .map(|m| m.is_file() && m.len() > 1_048_576)
+                    .unwrap_or(false);
+                (lang, key, cached)
+            };
+            if is_cached {
+                let c = ctrl_w.borrow();
+                {
+                    let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    s.model_size = model_key.clone();
+                }
+                {
+                    let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                    if snap.downloading_key.as_deref() == Some(model_key.as_str()) {
+                        snap.downloading_key = None;
+                    }
+                    snap.loading_key = Some(model_key.clone());
+                }
+                c.save_settings(false);
+                c.refresh_models();
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_language_warning(
+                        language_warning_text_for_specs(&lang, &model_key, c.hw_specs).into(),
+                    );
+                }
+                let coord = c.coordinator.clone();
+                let _ = thread::Builder::new()
+                    .name("eqho-model-reload".into())
+                    .spawn(move || {
+                        let _ = coord.preload_model();
+                    });
+            } else {
+                // Not downloaded yet: auto-start downloading in background with inline progress + Cancel.
+                ctrl_w.borrow_mut().start_download(model_key);
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_cancel_quality_download(move || {
+            let key = {
+                let c = ctrl_w.borrow();
+                let snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                snap.downloading_key.clone().unwrap_or_default()
+            };
+            ctrl_w.borrow_mut().cancel_download(&key);
         });
     }
     {
@@ -2322,17 +2407,8 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 .ui_scale = new_scale;
             c.save_settings(false);
             if let Some(d) = dash_w.upgrade() {
+                // Scale UI elements inside the user's current window without resizing the window frame.
                 d.global::<Theme>().set_scale(ui_zoom_factor(new_scale));
-                let (mut target_w, mut target_h) = ui_window_size_for_scale(new_scale);
-                if let Some(work) = c.damt_platform.active_screen().active_screen_bounds() {
-                    let dpi = d.window().scale_factor().max(1.0);
-                    let max_w = ((work.width as f32 / dpi) - 32.0).max(600.0);
-                    let max_h = ((work.height as f32 / dpi) - 48.0).max(420.0);
-                    target_w = target_w.min(max_w);
-                    target_h = target_h.min(max_h);
-                }
-                d.window()
-                    .set_size(slint::LogicalSize::new(target_w, target_h));
                 if d.get_settings_open() {
                     d.set_settings_open(false);
                     capture_settings_backdrop(&d);

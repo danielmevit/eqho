@@ -43,8 +43,8 @@ pub const OVERLAY_FONT_FAMILIES: [&str; 6] = [
 
 pub const OVERLAY_FONT_STYLES: [&str; 4] = ["regular", "bold", "italic", "bold-italic"];
 
-/// Default text-box Apple-glass blur strength percentage (`0..=100`).
-pub const DEFAULT_OVERLAY_PANEL_BLUR: i32 = 45;
+/// Default text-box Apple-glass blur strength percentage (`0..=100`; `0` = Off by default).
+pub const DEFAULT_OVERLAY_PANEL_BLUR: i32 = 0;
 
 /// Parse a legacy text-box blur label (`"off"` / `"soft"` / `"frosted"`) or numeric string into `0..=100`.
 pub fn parse_overlay_panel_blur_str(raw: &str) -> i32 {
