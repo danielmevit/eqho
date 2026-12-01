@@ -379,7 +379,7 @@ impl OverlayHandle {
         if let Ok(guard) = self.macos_client.lock()
             && let Some(client) = guard.as_ref()
         {
-            client.send(macos::MacOverlayCmd::UpdateConfig(config.clone()));
+            client.send(macos::MacOverlayCmd::UpdateConfig(Box::new(config.clone())));
         }
         #[cfg(not(windows))]
         if let Ok(mut guard) = self.state.lock() {

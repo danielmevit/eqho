@@ -103,7 +103,7 @@ pub(crate) enum MacOverlayCmd {
     Show,
     SetLevel(f32),
     SetWaveform(f32, f32),
-    UpdateConfig(OverlayConfig),
+    UpdateConfig(Box<OverlayConfig>),
     Hide,
     Shutdown,
 }
@@ -369,7 +369,7 @@ fn run_mac_overlay_thread(mut config: OverlayConfig, rx: mpsc::Receiver<MacOverl
                     false
                 }
                 MacOverlayCmd::UpdateConfig(cfg) => {
-                    config = cfg;
+                    config = *cfg;
                     if !config.enabled {
                         animator.fade_target = 0.0;
                         animator.alpha_logical = 0.0;
