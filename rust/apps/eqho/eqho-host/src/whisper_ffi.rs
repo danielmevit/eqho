@@ -640,12 +640,16 @@ impl WhisperEngine {
         full_params.print_realtime = false;
         full_params.print_special = false;
         full_params.print_timestamps = false;
-        full_params.no_timestamps = true;
+        // Keep internal timestamp token decoding enabled (`no_timestamps = false`) so Whisper
+        // properly anchors speech vs silence boundaries and assigns accurate per-segment
+        // `no_speech_prob` instead of smearing pauses into Slavic/YouTube hallucination loops.
+        full_params.no_timestamps = false;
         full_params.no_context = true;
         full_params.single_segment = false;
         full_params.suppress_blank = true;
         full_params.suppress_nst = true;
         full_params.no_speech_thold = 0.55;
+        full_params.entropy_thold = 2.2;
         if beam_size > 1 {
             full_params.beam_search.beam_size = beam_size.min(i32::MAX as u32) as c_int;
         } else {

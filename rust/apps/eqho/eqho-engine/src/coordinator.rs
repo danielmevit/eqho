@@ -849,13 +849,9 @@ impl CoordinatorInner {
 
                 match res {
                     Ok(segs) => {
-                        let text: String = segs
-                            .iter()
-                            .map(|s| s.text.trim())
-                            .filter(|s| !s.is_empty())
-                            .collect::<Vec<_>>()
-                            .join(" ");
-                        if !text.is_empty() {
+                        let vad_segs: Vec<Segment> = segs.iter().map(Segment::from).collect();
+                        let duration_s = audio.len() as f64 / SAMPLE_RATE as f64;
+                        if let Some(text) = filter_segments(&vad_segs, duration_s, None, 0.0) {
                             let st = lock_unpoisoned(&self.state);
                             if st.active_session == sid && !st.finishing {
                                 drop(st);

@@ -2029,6 +2029,20 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 (lang, key, cached)
             };
             if is_cached {
+                // If another model was downloading, cancel it immediately so switching Quality
+                // never requires hunting down Cancel first.
+                {
+                    let has_active_dl = ctrl_w
+                        .borrow()
+                        .snapshot
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .downloading_key
+                        .is_some();
+                    if has_active_dl {
+                        ctrl_w.borrow_mut().cancel_download("");
+                    }
+                }
                 let c = ctrl_w.borrow();
                 {
                     let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
@@ -2036,9 +2050,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 }
                 {
                     let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
-                    if snap.downloading_key.as_deref() == Some(model_key.as_str()) {
-                        snap.downloading_key = None;
-                    }
+                    snap.downloading_key = None;
                     snap.loading_key = Some(model_key.clone());
                 }
                 c.save_settings(false);

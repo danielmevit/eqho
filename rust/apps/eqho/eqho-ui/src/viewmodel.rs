@@ -229,6 +229,7 @@ pub fn build_quality_picker_state_for_engine(
             let is_downloading = downloading_key == Some(key) && !is_cached;
             QualityOption {
                 label: tier_name.into(),
+                model_name: model_short_name(key).into(),
                 is_recommended: key == recommended,
                 is_cached,
                 is_downloading,
@@ -269,14 +270,9 @@ pub fn build_quality_picker_state_for_engine(
         )
     } else if loading_key == Some(selected_key) {
         format!("Loading {}…", model_short_name(selected_key))
-    } else if tiers.iter().any(|(k, _, _)| *k == selected_key) {
-        if cached_keys.contains(&selected_key) {
-            format!("Using {}", model_short_name(selected_key))
-        } else {
-            format!("{} · downloads on select", model_short_name(selected_key))
-        }
     } else {
-        format!("Using {}", model_short_name(selected_key))
+        // Model name is already shown inline inside the Quality dropdown (`Best — Distil Large v3`).
+        String::new()
     };
 
     QualityPickerState {
@@ -1575,12 +1571,13 @@ mod tests {
         assert_eq!(en_state.current_index, 3);
         assert!(!en_state.is_downloading);
         assert_eq!(en_state.options[3].label.as_str(), "Best");
+        assert_eq!(en_state.options[3].model_name.as_str(), "Distil Large v3");
         assert!(en_state.options[3].is_recommended);
         assert!(en_state.options[3].is_cached);
         assert!(!en_state.options[3].is_downloading);
         assert!(en_state.options[0].is_cached);
         assert!(!en_state.options[2].is_cached);
-        assert_eq!(en_state.detail_text, "Using Distil Large v3");
+        assert_eq!(en_state.detail_text, "");
 
         // Multilingual on CPU exposes 3 CPU tiers cleanly.
         let cpu_multi = build_quality_picker_state_for_engine(

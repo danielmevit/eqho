@@ -60,6 +60,17 @@ pub const HALLUCINATION_BLOCKLIST: &[&str] = &[
     "the end",
     "so",
     "subtitles by the amara.org community",
+    "благодаря",
+    "благодарам",
+    "благодаря за гледането",
+    "благодаря ви за вниманието",
+    "спасибо",
+    "спасибо за просмотр",
+    "дякую",
+    "дякую за перегляд",
+    "субтитрувальниця оля шор",
+    "оля шор",
+    "продолжение следует",
     "[blank_audio]",
     "[music]",
     "(music)",
@@ -86,9 +97,30 @@ const OUTRO_HALLUCINATIONS: &[&str] = &[
     "bye bye",
     "the end",
     "subtitles by the amara.org community",
+    "благодаря",
+    "благодаря за гледането",
+    "благодаря ви за вниманието",
+    "спасибо за просмотр",
+    "дякую за перегляд",
+    "субтитрувальниця оля шор",
+    "продолжение следует",
     "[blank_audio]",
     "[music]",
     "(music)",
+];
+
+/// Notorious Whisper training-data subtitle-credit artifacts (especially in Slavic & multilingual
+/// models) that NEVER appear in normal dictation and should always be stripped from segments.
+const SUBTITLE_CREDIT_SUBSTRINGS: &[&str] = &[
+    "субтитрувальниця оля шор",
+    "оля шор субтитрувальниця",
+    "субтитрувальниця",
+    "оля шор",
+    "субтитры создавал",
+    "субтитры сделал",
+    "редактор субтитров",
+    "subtitles by the amara.org community",
+    "amara.org",
 ];
 
 const FFT_N: usize = 1024;
@@ -484,8 +516,82 @@ fn normalize_hallucination_probe(text: &str) -> String {
         .to_owned()
 }
 
-/// Apply near-silence gate, segment confidence gate, per-segment outro phantom filter,
-/// and short-clip hallucination blocklist.
+/// Remove known Whisper subtitle-credit artifacts (e.g. `"Субтитрувальниця Оля Шор"`) case-
+/// insensitively (Unicode-aware) and collapse runaway 3+-consecutive phrase repetition loops.
+fn scrub_segment_hallucinations(raw: &str) -> String {
+    // 1. Strip exact Unicode-lowercased subtitle-credit markers (loop in case repeated).
+    let mut text = raw.trim().to_owned();
+    loop {
+        let low = text.to_lowercase();
+        // Safe byte-offset mapping only when lowercased byte lengths match; otherwise filter by words.
+        let mut matched_any = false;
+        for &credit in SUBTITLE_CREDIT_SUBSTRINGS {
+            if let Some(pos) = low.find(credit) {
+                // Verify byte boundaries exist on `text` (valid for Cyrillic/Latin 1:1 case maps).
+                if text.is_char_boundary(pos) && text.is_char_boundary(pos + credit.len()) {
+                    text.replace_range(pos..pos + credit.len(), " ");
+                    matched_any = true;
+                    break;
+                }
+            }
+        }
+        if !matched_any {
+            break;
+        }
+    }
+
+    // 2. Collapse consecutive 1..=6 word Whisper decoder loops when repeated >= 3 times in a row.
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if words.is_empty() {
+        return String::new();
+    }
+    let norm_words: Vec<String> = words
+        .iter()
+        .map(|w| normalize_hallucination_probe(w))
+        .collect();
+
+    let mut out: Vec<&str> = Vec::with_capacity(words.len());
+    let mut i = 0usize;
+    while i < words.len() {
+        let mut collapsed = false;
+        for n in 1..=6 {
+            if i + n * 3 <= words.len() {
+                let pat = &norm_words[i..i + n];
+                if pat.iter().all(|w| w.is_empty()) {
+                    continue;
+                }
+                let mut reps = 1usize;
+                while i + (reps + 1) * n <= words.len()
+                    && norm_words[i + reps * n..i + (reps + 1) * n] == *pat
+                {
+                    reps += 1;
+                }
+                if reps >= 3 {
+                    // Drop the runaway repetition loop entirely if it's a multi-word hallucination
+                    // (>= 2 words repeated 3+ times); for a single word repeated 3+ times keep one.
+                    if n == 1 {
+                        out.push(words[i]);
+                    }
+                    i += reps * n;
+                    collapsed = true;
+                    break;
+                }
+            }
+        }
+        if !collapsed {
+            out.push(words[i]);
+            i += 1;
+        }
+    }
+
+    out.join(" ")
+        .trim_matches(|c: char| matches!(c, ' ' | '\'' | '"'))
+        .trim()
+        .to_owned()
+}
+
+/// Apply near-silence gate, segment confidence gate, per-segment outro & subtitle-credit filter,
+/// repetition-loop scrubber, and short-clip hallucination blocklist.
 pub fn filter_segments(
     segments: &[Segment],
     audio_duration_s: f64,
@@ -498,7 +604,7 @@ pub fn filter_segments(
         return None;
     }
 
-    let mut kept = Vec::new();
+    let mut kept: Vec<String> = Vec::new();
     for s in segments {
         let t = s.text.trim();
         if t.is_empty() {
@@ -511,18 +617,22 @@ pub fn filter_segments(
         if s.no_speech_prob > NO_SPEECH_PROB_MAX && s.avg_logprob < AVG_LOGPROB_MIN {
             continue;
         }
+        let scrubbed = scrub_segment_hallucinations(t);
+        if scrubbed.is_empty() {
+            continue;
+        }
         // Drop known Whisper YouTube-outro hallucinations on any segment with elevated no-speech
         // probability or weak acoustic logprob (even inside longer multi-segment clips).
-        let norm_seg = normalize_hallucination_probe(t);
+        let norm_seg = normalize_hallucination_probe(&scrubbed);
         if OUTRO_HALLUCINATIONS.contains(&norm_seg.as_str())
             && (s.no_speech_prob > 0.25 || s.avg_logprob < -0.55)
         {
             continue;
         }
-        kept.push(t);
+        kept.push(scrubbed);
     }
 
-    let text = kept.join(" ");
+    let text = scrub_segment_hallucinations(&kept.join(" "));
     if text.is_empty() {
         return None;
     }
@@ -784,6 +894,35 @@ mod tests {
         assert_eq!(
             filter_segments(&mixed, 4.5, Some(0.05), 0.003).as_deref(),
             Some("That needs to change.")
+        );
+
+        // Slavic Whisper subtitle-credit & repetition-loop artifacts stripped cleanly
+        let slavic_loop = vec![
+            Segment {
+                text: "Тестирам дали функционира. Субтитрувальниця Оля Шор Субтитрувальниця Оля Шор Субтитрувальниця Оля Шор".to_owned(),
+                no_speech_prob: 0.10,
+                avg_logprob: -0.35,
+            },
+            Segment {
+                text: "Благодаря.".to_owned(),
+                no_speech_prob: 0.45,
+                avg_logprob: -0.40,
+            },
+        ];
+        assert_eq!(
+            filter_segments(&slavic_loop, 5.0, Some(0.05), 0.003).as_deref(),
+            Some("Тестирам дали функционира.")
+        );
+
+        // Generic 3x multi-word decoder loop stripped cleanly
+        let generic_loop = vec![Segment {
+            text: "Hello world. test loop test loop test loop".to_owned(),
+            no_speech_prob: 0.05,
+            avg_logprob: -0.25,
+        }];
+        assert_eq!(
+            filter_segments(&generic_loop, 4.0, Some(0.05), 0.003).as_deref(),
+            Some("Hello world.")
         );
     }
 

@@ -215,41 +215,6 @@ component ModelCard inherits Rectangle {
                     }
                 }
 
-                // Subtle Phosphor GPU / CPU hardware icon with hover explanation
-                VerticalLayout {
-                    horizontal-stretch: 0;
-                    alignment: center;
-                    hw-badge := Rectangle {
-                        width: 20px * Theme.scale;
-                        height: 20px * Theme.scale;
-                        border-radius: 6px * Theme.scale;
-                        background: hw-touch.has-hover ? Theme.surface-hover : transparent;
-                        accessible-role: text;
-                        accessible-label: root.item.hardware_tooltip;
-
-                        PhIcon {
-                            glyph: root.item.is_gpu_model ? Icons.graphics-card : Icons.cpu;
-                            size: 14px;
-                            icon-color: hw-touch.has-hover ? Theme.text : Theme.text-muted;
-                        }
-
-                        hw-touch := TouchArea {
-                            changed has-hover => {
-                                if (self.has-hover && root.item.hardware_tooltip != "") {
-                                    HoverTooltip.text = root.item.hardware_tooltip;
-                                    HoverTooltip.anchor-x = hw-badge.absolute-position.x;
-                                    HoverTooltip.anchor-y = hw-badge.absolute-position.y;
-                                    HoverTooltip.anchor-w = hw-badge.width;
-                                    HoverTooltip.anchor-h = hw-badge.height;
-                                    HoverTooltip.visible = true;
-                                } else if (HoverTooltip.text == root.item.hardware_tooltip) {
-                                    HoverTooltip.visible = false;
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // Subtle Eqho-blue seal-check badge right next to the title for PC-recommended models;
                 // hovering displays "Recommended for this PC" without cluttering the card body.
                 if root.item.recommendation != "" : VerticalLayout {
@@ -333,20 +298,12 @@ component ModelCard inherits Rectangle {
             }
         }
 
-        Text {
-            text: root.item.detail;
-            font-size: Theme.font-size-sm;
-            color: Theme.text-muted;
-            wrap: word-wrap;
-        }
-
         if root.item.is_downloading : ProgressLine {
             progress: root.item.progress;
             accessible-name: root.item.name + " download progress";
         }
 
-        // Flexible spacer keeps the action row pinned to the bottom at uniform height
-        // even when a sibling card in the same 2-column row is taller.
+        // Flexible spacer keeps the action + bottom-right metadata row aligned across 2-col siblings.
         Rectangle {
             vertical-stretch: 1;
             min-height: 0px;
@@ -355,75 +312,133 @@ component ModelCard inherits Rectangle {
         HorizontalLayout {
             vertical-stretch: 0;
             spacing: Theme.space-8;
-            alignment: start;
+            alignment: space-between;
 
-            if !root.is-active && !root.item.is_downloading && root.item.is_cached : Button {
-                text: "Select";
-                kind: ButtonKind.outline;
-                clicked => { root.select-clicked(root.item.key); }
-            }
+            // Bottom-left: primary action controls
+            HorizontalLayout {
+                horizontal-stretch: root.item.is_downloading ? 1 : 0;
+                spacing: Theme.space-8;
+                alignment: start;
 
-            if !root.item.is_cached && !root.item.is_downloading : Button {
-                text: root.item.has_error ? "Try again" : "Download";
-                kind: ButtonKind.outline;
-                clicked => { root.download-clicked(root.item.key); }
-            }
+                if !root.is-active && !root.item.is_downloading && root.item.is_cached : Button {
+                    text: "Select";
+                    kind: ButtonKind.outline;
+                    clicked => { root.select-clicked(root.item.key); }
+                }
 
-            if root.item.is_cached && !root.is-active && !root.item.is_downloading : Button {
-                text: "Delete";
-                kind: ButtonKind.outline;
-                clicked => { root.delete-clicked(root.item.key); }
-            }
+                if !root.item.is_cached && !root.item.is_downloading : Button {
+                    text: root.item.has_error ? "Try again" : "Download";
+                    kind: ButtonKind.outline;
+                    clicked => { root.download-clicked(root.item.key); }
+                }
 
-            if root.item.is_downloading : Button {
-                text: "Cancel";
-                kind: ButtonKind.outline;
-                clicked => { root.cancel-download-clicked(root.item.key); }
-            }
+                if root.item.is_cached && !root.is-active && !root.item.is_downloading : Button {
+                    text: "Delete";
+                    kind: ButtonKind.outline;
+                    clicked => { root.delete-clicked(root.item.key); }
+                }
 
-            if root.item.is_downloading : Text {
-                height: 30px;
-                horizontal-stretch: 1;
-                text: root.item.download_detail != "" ? root.item.download_detail : "Downloading…";
-                font-size: Theme.font-size-xs;
-                font-weight: 500;
-                color: Theme.text-muted;
-                vertical-alignment: center;
-                overflow: elide;
-            }
+                if root.item.is_downloading : Button {
+                    text: "Cancel";
+                    kind: ButtonKind.outline;
+                    clicked => { root.cancel-download-clicked(root.item.key); }
+                }
 
-            if root.is-active : Rectangle {
-                min-width: active-state-row.preferred-width + 20px;
-                min-height: active-state-row.preferred-height + 12px;
-                max-height: self.min-height;
-                horizontal-stretch: 0;
-                vertical-stretch: 0;
-                border-radius: 9px;
-                border-width: 0px;
-                background: root.item.is_loading ? Theme.accent-muted : Theme.accent;
-                accessible-role: text;
-                accessible-label: root.item.is_loading ? "Loading model" : "Active model";
+                if root.item.is_downloading : Text {
+                    height: 30px;
+                    horizontal-stretch: 1;
+                    text: root.item.download_detail != "" ? root.item.download_detail : "Downloading…";
+                    font-size: Theme.font-size-xs;
+                    font-weight: 500;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
 
-                active-state-row := HorizontalLayout {
-                    spacing: 5px;
-                    alignment: center;
+                if root.is-active : Rectangle {
+                    min-width: active-state-row.preferred-width + 20px;
+                    min-height: active-state-row.preferred-height + 12px;
+                    max-height: self.min-height;
+                    horizontal-stretch: 0;
+                    vertical-stretch: 0;
+                    border-radius: 9px;
+                    border-width: 0px;
+                    background: root.item.is_loading ? Theme.accent-muted : Theme.accent;
+                    accessible-role: text;
+                    accessible-label: root.item.is_loading ? "Loading model" : "Active model";
 
-                    if !root.item.is_loading : VerticalLayout {
+                    active-state-row := HorizontalLayout {
+                        spacing: 5px;
                         alignment: center;
-                        PhIcon {
-                            glyph: Icons.check-circle;
-                            size: 13px;
-                            icon-color: Theme.on-accent;
+
+                        if !root.item.is_loading : VerticalLayout {
+                            alignment: center;
+                            PhIcon {
+                                glyph: Icons.check-circle;
+                                size: 13px;
+                                icon-color: Theme.on-accent;
+                            }
+                        }
+
+                        Text {
+                            text: root.item.is_loading ? "Loading…" : "Active";
+                            font-size: Theme.font-size-label;
+                            font-weight: 500;
+                            color: root.item.is_loading ? Theme.accent-text : Theme.on-accent;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
                         }
                     }
+                }
+            }
 
-                    Text {
-                        text: root.item.is_loading ? "Loading…" : "Active";
-                        font-size: Theme.font-size-label;
-                        font-weight: 500;
-                        color: root.item.is_loading ? Theme.accent-text : Theme.on-accent;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+            // Bottom-right: compact model metadata followed by the GPU / CPU icon at the end
+            HorizontalLayout {
+                horizontal-stretch: root.item.is_downloading ? 0 : 1;
+                spacing: 6px * Theme.scale;
+                alignment: end;
+
+                if !root.item.is_downloading : Text {
+                    text: root.item.detail;
+                    font-size: Theme.font-size-xs;
+                    color: Theme.text-muted;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    hw-badge := Rectangle {
+                        width: 20px * Theme.scale;
+                        height: 20px * Theme.scale;
+                        border-radius: 6px * Theme.scale;
+                        background: hw-touch.has-hover ? Theme.surface-hover : transparent;
+                        accessible-role: text;
+                        accessible-label: root.item.hardware_tooltip;
+
+                        PhIcon {
+                            glyph: root.item.is_gpu_model ? Icons.graphics-card : Icons.cpu;
+                            size: 14px;
+                            icon-color: hw-touch.has-hover ? Theme.text : Theme.text-muted;
+                        }
+
+                        hw-touch := TouchArea {
+                            changed has-hover => {
+                                if (self.has-hover && root.item.hardware_tooltip != "") {
+                                    HoverTooltip.text = root.item.hardware_tooltip;
+                                    HoverTooltip.anchor-x = hw-badge.absolute-position.x;
+                                    HoverTooltip.anchor-y = hw-badge.absolute-position.y;
+                                    HoverTooltip.anchor-w = hw-badge.width;
+                                    HoverTooltip.anchor-h = hw-badge.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == root.item.hardware_tooltip) {
+                                    HoverTooltip.visible = false;
+                                }
+                            }
+                        }
                     }
                 }
             }

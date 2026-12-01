@@ -1570,7 +1570,10 @@ export component QualityDropdown inherits Rectangle {
     accessible-role: combobox;
     accessible-label: root.accessible-name;
     accessible-value: root.current-index >= 0 && root.current-index < root.model.length
-        ? root.model[root.current-index].label : "";
+        ? (root.model[root.current-index].model_name != ""
+            ? root.model[root.current-index].label + " — " + root.model[root.current-index].model_name
+            : root.model[root.current-index].label)
+        : "";
     accessible-enabled: root.enabled;
     accessible-action-default => { root.open-popup(); }
 
@@ -1611,7 +1614,18 @@ export component QualityDropdown inherits Rectangle {
                 text: root.current-index >= 0 && root.current-index < root.model.length
                     ? root.model[root.current-index].label : "";
                 font-size: Theme.font-size-label;
+                font-weight: 500;
                 color: Theme.text;
+                vertical-alignment: center;
+                horizontal-stretch: 0;
+                accessible-role: none;
+            }
+
+            if root.current-index >= 0 && root.current-index < root.model.length
+                && root.model[root.current-index].model_name != "" : Text {
+                text: "— " + root.model[root.current-index].model_name;
+                font-size: Theme.font-size-sm;
+                color: Theme.text-muted;
                 vertical-alignment: center;
                 overflow: elide;
                 horizontal-stretch: 0;
@@ -1773,7 +1787,17 @@ export component QualityDropdown inherits Rectangle {
                                     font-weight: i == root.current-index ? 600 : 400;
                                     color: i == root.current-index ? Theme.accent-text : Theme.text;
                                     vertical-alignment: center;
+                                    horizontal-stretch: 0;
+                                    accessible-role: none;
+                                }
+
+                                if item.model_name != "" : Text {
+                                    text: "— " + item.model_name;
+                                    font-size: Theme.font-size-sm;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
                                     overflow: elide;
+                                    horizontal-stretch: 0;
                                     accessible-role: none;
                                 }
 
