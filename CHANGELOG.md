@@ -4,6 +4,26 @@ All notable changes to Eqho are tracked here.
 
 Date format: `YYYY-MM-DD`.
 
+## [0.9.5] - 2026-12-01
+
+Gradual Apple-style Liquid Glass overlay & blurred glass pill, broadcast Subtitles preset with live readability styles, compact single-row Language + hardware-aware Quality selector, streamlined 2-row Models cards with GPU/CPU grouping, in-window UI Zoom, stronger multilingual Whisper hallucination filtering, Linux `.deb` packaging, and optional privacy-first PostHog EU analytics.
+
+### Added
+- **Gradual Liquid Glass Overlay & Blurred Glass Pill:** Replaced on/off overlay blur with a 20-step perceptually smooth `Text Box Blur` slider (`Off` by default, `5%–100%`) using Windows 11 Composition blur + 16px rounded silhouettes, and added matching blurred glass depth inside both Dark and Light floating pills.
+- **Broadcast Subtitles Preset & Live Readability Styles:** Added `Subtitles` (`Arial Bold`) alongside `Default`, `Glass`, `Compact`, and `My Preset`, with 3 pop-out `Subtitle Style` options (`Outline`, `Caption Box`, `Drop Shadow`) featuring crisp antialiased black text outlines; separated selectable preset tiles cleanly from the `Save as My Preset` / `Reset to Default` action bar.
+- **Compact Single-Row Language & Hardware-Aware Quality Picker:** Paired `Language` and `Quality` on compact single rows in General → Speech (`Best — Distil Large v3`, etc.) automatically matching your GPU/CPU hardware, with a blue `seal-check` badge for the PC-recommended tier, a download icon + animated gliding arrow ONLY for un-downloaded tiers (disappearing once cached), and instant mid-download switching without clicking Cancel first.
+- **Custom Vocabulary Info Tooltip & About Links:** Added a hover `ⓘ` explainer next to **Custom Vocabulary** with neutral placeholder examples; linked the version in `Settings → About` to the live changelog (`eqho.damt.xyz/changelog/`), added Terms & Privacy links, and linked all `Powered by` attributions (`whisper.cpp`, `Slint`, `Phosphor Icons`, `Rust`).
+- **Linux `.deb` Packaging & Opt-in PostHog EU Analytics:** Added native Debian/Ubuntu `.deb` packages alongside `.AppImage` and `.tar.gz`, hardware-aware default for `Live Text Preview` (on for GPU, off for CPU), and strictly opt-in anonymous PostHog EU telemetry (`off` by default, GeoIP disabled, zero audio or text ever sent).
+
+### Changed
+- **Compact 2-Row Models Cards & GPU/CPU Subsections:** Grouped English and Multilingual speech models into `GPU` and `CPU` subsections with linked Quality tier pills, pruned redundant legacy unquantized `Base`/`Tiny` cards unless already cached, and moved metadata (`English · 1.5 GB`) + trailing GPU/CPU icon to the bottom-right of each card.
+- **In-Window UI Zoom & Reorganized Overlay Settings:** `UI Zoom` (`100%–200%`) now scales controls smoothly inside your existing window bounds without resizing the window frame; reorganized `Settings → Overlay` into `Placement` followed by `Live Preview & Presets → Text Box → Pill` with subsection titles inside each card.
+- **Selectable Read-Only History & Smarter Recovery:** Made transcript rows selectable for partial `Ctrl+C` (automatically clearing the `"Not pasted"` highlight when copied), and preserved mid-session Live click-away tails cleanly in the recovery banner.
+
+### Fixed
+- **Whisper Silence & Slavic Subtitle-Credit Hallucinations:** Trimmed dead trailing silence in `PhraseSegmenter`, prevented silent preroll flushes on stop, re-enabled internal Whisper timestamp segmentation (`no_timestamps = false`, `no_speech_thold = 0.55`, `entropy_thold = 2.2`), added unconditional `no_speech_prob > 0.80` rejection, and added a Unicode subtitle-credit + 3× repetition-loop scrubber across both final commits and live overlay previews (eliminating phantom `"Thank you."`, `"See you soon."`, `"Благодаря."`, and `"Субтитрувальниця Оля Шор"` loops).
+- **Overlay Glass Reset & Preset Highlighting:** Fixed Glass blur getting stuck when resetting to Default, and ensured active overlay presets outline cleanly in Eqho's accent color.
+
 ## [0.9.4] - 2026-11-26
 
 Live Overlay Preview on Screen, pure-vector dashboard wordmark, unified tray/window monogram icon, reliable kernel-level global hotkey & Onboarding Step 6 `Alt+Q` fix, streamlined Models & Settings organization, frosted interactive guide cards, and refreshed onboarding-style Microsoft Store assets featuring the real iridescent pill.
