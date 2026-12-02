@@ -27,9 +27,9 @@ members = [
 version = "0.9.5"
 edition = "2024"
 rust-version = "1.95"
-license = "AGPL-3.0-only"
+license = "Apache-2.0"
 authors = ["Daniel Mitev (Daniel Mevit)"]
-repository = "https://github.com/danielmevit/eqho"
+repository = "https://github.com/damt-xyz/eqho"
 
 [workspace.dependencies]
 damt-app = { path = "crates/damt-app" }

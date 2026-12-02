@@ -5,13 +5,13 @@ Thanks for your interest! Eqho is a small, focused project — contributions tha
 ## Ground rules
 
 - **Everything stays local.** No telemetry, no cloud calls, no accounts. PRs adding network dependencies (beyond the one-time model download) won't be accepted.
-- **License:** AGPL-3.0. By contributing you agree your changes are licensed the same way. Keep copyright/attribution notices intact.
+- **License:** Apache-2.0. By contributing you agree your changes are licensed under the Apache License, Version 2.0. Keep copyright and attribution notices intact.
 - **One feature or fix per PR**, with a clear description of the user-visible behavior.
 
 ## Dev setup
 
 ```bash
-git clone https://github.com/danielmevit/eqho.git
+git clone https://github.com/damt-xyz/eqho.git
 cd eqho
 python -m venv venv && venv\Scripts\activate   # Windows (see README for Linux/macOS deps)
 pip install -r requirements.txt

@@ -1,8 +1,8 @@
 Eqho — Third-Party Software Notices
 ====================================
 
-Eqho itself is licensed under the GNU Affero General Public License v3.0
-(see LICENSE). The Rust 0.9.x Windows distribution bundles or links the
+Eqho itself is licensed under the Apache License, Version 2.0
+(see LICENSE and NOTICE). The Rust 0.9.x distribution bundles or links the
 following third-party components:
 
 1. whisper.cpp (v1.8.4) & ggml
@@ -14,8 +14,8 @@ following third-party components:
    - Vendored C header: rust/vendor/whisper-1.8.4/whisper.h
 
 2. Slint (v1.19.0)
-   - License: GNU General Public License v3.0 (compatible with Eqho's AGPL-3.0)
-     or Slint Royalty-Free Desktop / Commercial License
+   - License: Slint Royalty-Free Desktop License v2.0 (with "Made with Slint"
+     attribution) or GNU General Public License v3.0 or Commercial License
    - Copyright (c) SixtyFPS GmbH
    - Source: https://github.com/slint-ui/slint
 

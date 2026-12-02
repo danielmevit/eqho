@@ -9,7 +9,7 @@ const body = `# Eqho
 - Site: https://eqho.damt.xyz/
 - Get it: Microsoft Store (publisher page until the listing is live), ${STORE_URL}
 - Price: a one-time purchase after a 15-day free trial. No subscription, no word limits, no ads.
-- Source code: ${REPO_URL} (AGPL-3.0)
+- Source code: ${REPO_URL} (Apache-2.0)
 - Previous version 0.8.10 for Linux and macOS: ${LEGACY_URL}
 - Support: support@damt.xyz
 - Author: Daniel Mevit (https://damt.xyz)
@@ -31,11 +31,11 @@ const body = `# Eqho
 * **Calm Overlay & Delivery Modes:** Voice-reactive glass pill with hover-reveal/pinnable under-pill controls, optional Live Text Preview, and selectable Batch or Live delivery mode.
 * **Customization:** Deep Navy Blend dark theme and light theme, custom vocabulary, opt-in voice commands ("new line", "delete that"), literal text replacements, and volume ducking.
 * **99 Languages with Vector Flags:** 13 hand-tuned, 20 strong, 66 experimental — honestly tiered with crisp HiDPI vector SVG flags.
-* **Distribution:** Microsoft Store (MSIX) with a 15-day free trial, then a one-time purchase. The source code is AGPL-3.0.
+* **Distribution:** Microsoft Store (MSIX) with a 15-day free trial, then a one-time purchase. The source code is Apache-2.0.
 
 ## Build from Source (Windows x64)
 \`\`\`powershell
-git clone https://github.com/danielmevit/eqho.git
+git clone https://github.com/damt-xyz/eqho.git
 cd eqho
 cargo build --manifest-path rust/Cargo.toml -p eqho-app --release
 \`\`\`

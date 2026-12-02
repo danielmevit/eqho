@@ -8,7 +8,7 @@
 
 **Speak anywhere Windows lets you type.** Press a hotkey, talk, and your words appear in whatever app is focused — Word, your browser, Slack, code editors, anything. Rebuilt from the ground up in **Rust + Slint 1.19** around **[whisper.cpp 1.8.4](https://github.com/ggml-org/whisper.cpp)**, running **100% locally on your machine** — fast on NVIDIA, AMD, and Intel graphics cards via Vulkan, and fast on multi-core CPUs with compact quantized Q5 models.
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20(Rust)%20%7C%20Linux%20%7C%20macOS-informational)](#install)
 
 - 🔒 **Private by design** — no cloud, no account, no API key. Your voice never leaves your computer.
@@ -16,27 +16,27 @@
 - 💻 **Works on any PC** — cross-vendor Vulkan GPU acceleration (NVIDIA, AMD, Intel) plus multi-threaded clean-PC CPU inference (**~0.7–1.5 s** on a 10 s clip with `tiny` / `base-q5`, zero VC++ Redistributable required) and 4 compact **Q5 quantized GGML models**.
 - 🎛️ **Calm, focused UI & under-pill controls** — Deep Navy Blend dark mode and crisp light mode, hover-reveal or pinnable under-pill micro-bar (silent cancel `✕`, live timer, searchable 99-language menu with recent-language quick chips, **Batch / Live** toggle, pin, and Done `✓`) with zero focus stealing.
 - 🌍 **99 languages with vector SVG flags** — honestly tiered (13 hand-tuned, 20 strong, 66 experimental) with sharp HiDPI vector flags and instant mid-dictation switching.
-- 🆓 **Free & open source** — direct downloads from GitHub and source builds are 100% free under AGPL-3.0 with zero licensing code; an optional Microsoft Store edition with a 15-day free trial is also available for Store auto-updates and supporting development.
+- 🆓 **Free & open source:** direct downloads from GitHub and source builds are 100% free under Apache-2.0 with zero licensing code; an optional Microsoft Store edition with a 15-day free trial is also available for Store auto-updates and supporting development.
 
 ![screenshot: dashboard dark theme](assets/eqho_app_screenshot.webp)
 
 ## Install
 
 **Windows 10/11 (64-bit):**
-- **GitHub Releases (free, open source):** grab `Eqho-Setup-0.9.5-win-x64.exe` (~14 MB, per-user, no admin prompt, zero VC++ Redistributable required) from [Releases](https://github.com/danielmevit/eqho/releases) → double-click → done. Prefer no installer? Use `Eqho-portable-0.9.5-win-x64.zip` (~29 MB).
+- **GitHub Releases (free, open source):** grab `Eqho-Setup-0.9.5-win-x64.exe` (~14 MB, per-user, no admin prompt, zero VC++ Redistributable required) from [Releases](https://github.com/damt-xyz/eqho/releases) → double-click → done. Prefer no installer? Use `Eqho-portable-0.9.5-win-x64.zip` (~29 MB).
 - **winget:** `winget install eqho`
 - **Microsoft Store (optional):** signed MSIX Store package with automatic updates and a **15-day free trial** (same local dictation engine, built with `--features store`).
 
 **Linux x64 (free, open source — native Rust 0.9.5):**
-- Grab `Eqho-0.9.5-linux-x64.AppImage`, `Eqho-0.9.5-linux-x64.deb` (Ubuntu/Debian/Mint), or `Eqho-0.9.5-linux-x64.tar.gz` from [Releases](https://github.com/danielmevit/eqho/releases) — bundles `whisper.cpp 1.8.4` with Vulkan GPU + 14 dynamic CPU ISA backends, PipeWire/PulseAudio mic capture, and X11 + GNOME Wayland support.
+- Grab `Eqho-0.9.5-linux-x64.AppImage`, `Eqho-0.9.5-linux-x64.deb` (Ubuntu/Debian/Mint), or `Eqho-0.9.5-linux-x64.tar.gz` from [Releases](https://github.com/damt-xyz/eqho/releases) — bundles `whisper.cpp 1.8.4` with Vulkan GPU + 14 dynamic CPU ISA backends, PipeWire/PulseAudio mic capture, and X11 + GNOME Wayland support.
 
 **macOS (Apple Silicon & Intel — native Rust 0.9.5):**
-- Grab `Eqho-0.9.5-macos-arm64.dmg` (M1/M2/M3/M4: Metal GPU + Apple Accelerate + NEON) or `Eqho-0.9.5-macos-x64.dmg` (Intel: Metal + Accelerate + dynamic CPU ISA) from [Releases](https://github.com/danielmevit/eqho/releases). First launch of ad-hoc signed builds: right-click `Eqho.app` → **Open**, then grant Microphone & Accessibility permissions.
+- Grab `Eqho-0.9.5-macos-arm64.dmg` (M1/M2/M3/M4: Metal GPU + Apple Accelerate + NEON) or `Eqho-0.9.5-macos-x64.dmg` (Intel: Metal + Accelerate + dynamic CPU ISA) from [Releases](https://github.com/damt-xyz/eqho/releases). First launch of ad-hoc signed builds: right-click `Eqho.app` → **Open**, then grant Microphone & Accessibility permissions.
 
 **Build from source (Windows x64, Rust 1.95+):**
 
 ```powershell
-git clone https://github.com/danielmevit/eqho.git
+git clone https://github.com/damt-xyz/eqho.git
 cd eqho
 cargo build --manifest-path rust/Cargo.toml -p eqho-app --release
 ```
@@ -92,7 +92,7 @@ Anything beyond English needs a **multilingual** model (`large-v3-turbo`, `large
 
 **Is my audio uploaded anywhere?** No. Speech recognition runs 100% locally via `whisper.cpp` on your GPU or CPU. Network access is only used when you download a speech model (and, only if you explicitly opt in during setup or in Settings → Data & Trash, to send strictly anonymous usage stats to PostHog EU — never audio or dictated text).
 
-**Does it cost anything?** Direct downloads from GitHub Releases, `winget`, and source builds are 100% free and open source under AGPL-3.0 with no trial, no word limits, and zero licensing code compiled in. If you prefer Microsoft Store delivery with automatic updates (or want to support Eqho), an optional paid Store edition includes a 15-day free trial.
+**Does it cost anything?** Direct downloads from GitHub Releases, `winget`, and source builds are 100% free and open source under Apache-2.0 with no trial, no word limits, and zero licensing code compiled in. If you prefer Microsoft Store delivery with automatic updates (or want to support Eqho), an optional paid Store edition includes a 15-day free trial.
 
 **Does it work on AMD or Intel GPUs, or without a GPU?** Yes. On Windows, `whisper.cpp` with Vulkan accelerates NVIDIA, AMD Radeon, and Intel Arc/discrete GPUs out of the box. On PCs with integrated graphics or CPU only, Eqho runs multi-threaded CPU inference and recommends compact Q5 quantized models (`Base Q5` / `Small Q5`) for responsive local dictation.
 
@@ -125,9 +125,9 @@ This applies only to how Eqho is built and marketed. At **runtime**, Eqho does n
 
 ## License
 
-Eqho is licensed under the [GNU AGPL-3.0](LICENSE): free to use, study, and modify — if you redistribute it or a derivative (including as a network service), you must keep the copyright and attribution notices and release your version under the same license. © [Daniel Mevit](https://github.com/danielmevit).
+Eqho is licensed under the [Apache License, Version 2.0](LICENSE) (see [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)). Free to use, study, modify, and contribute; keep copyright and attribution notices intact. © [Daniel Mevit](https://github.com/danielmevit).
 
-Made by **[damt.xyz](https://damt.xyz)** — freelance design & development.
+Made by **[damt.xyz](https://damt.xyz)** (freelance design & development).
 
 Provided "as is", without warranty of any kind.
 

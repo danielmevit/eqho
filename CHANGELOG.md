@@ -4,6 +4,11 @@ All notable changes to Eqho are tracked here.
 
 Date format: `YYYY-MM-DD`.
 
+## [Unreleased]
+
+### Fixed
+- **Legacy Python (`src/`):** First-time model downloads no longer fail with `TqdmKeyError` when Hugging Face passes a named progress bar (#2, thanks `@cha0t1cnu3tral`).
+
 ## [0.9.5] - 2026-12-01
 
 Gradual Apple-style Liquid Glass overlay & blurred glass pill, broadcast Subtitles preset with live readability styles, compact single-row Language + hardware-aware Quality selector, streamlined 2-row Models cards with GPU/CPU grouping, in-window UI Zoom, stronger multilingual Whisper hallucination filtering, Linux `.deb` packaging, and optional privacy-first PostHog EU analytics.
