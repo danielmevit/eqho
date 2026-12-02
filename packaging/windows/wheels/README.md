@@ -20,7 +20,7 @@ Vulkan too), instead of running on the processor.
   whisper.cpp on Windows when the CPU reports AVX2
   (`IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE)`).
 - **Licences:** pywhispercpp and whisper.cpp are both **MIT** licensed. Eqho
-  itself is AGPL-3.0 (the MIT components remain MIT).
+  itself is Apache-2.0 (the MIT components remain MIT).
 
 ## Rebuild / replace
 

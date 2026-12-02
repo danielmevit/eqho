@@ -35,7 +35,7 @@ def _version_info(original_filename):
                 StringStruct("FileDescription", "Eqho \u2014 offline voice to text"),
                 StringStruct("FileVersion", _vstr),
                 StringStruct("InternalName", "Eqho"),
-                StringStruct("LegalCopyright", "\u00a9 2026 Daniel Mevit \u2014 AGPL-3.0"),
+                StringStruct("LegalCopyright", "\u00a9 2026 Daniel Mevit (Apache-2.0)"),
                 StringStruct("OriginalFilename", original_filename),
                 StringStruct("ProductName", "Eqho"),
                 StringStruct("ProductVersion", _vstr),

@@ -51,7 +51,7 @@
   "private.p2.title": "No subscription",
   "private.p2.body": "Pay once after the trial and keep it.",
   "private.p3.title": "Open source",
-  "private.p3.body": "The code is public under AGPL-3.0, so anyone can check it.",
+  "private.p3.body": "The code is public under Apache 2.0, so anyone can check it.",
   "speed.label": "Speed",
   "speed.title": "Fast on a gaming PC or a thin laptop",
   "speed.body": "Eqho uses your graphics card through Vulkan, whether it is NVIDIA, AMD or Intel, or spreads the work across your processor cores. You choose a voice model once: compact ones start at 60 MB, and the largest is about 1.6 GB.",

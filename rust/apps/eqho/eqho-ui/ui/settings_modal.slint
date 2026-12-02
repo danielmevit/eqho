@@ -1250,7 +1250,7 @@ export component SettingsModal inherits Rectangle {
                                             clicked => {
                                                 root.open-url(root.store-build
                                                     ? "https://www.microsoft.com/legal/terms-of-use"
-                                                    : "https://www.gnu.org/licenses/agpl-3.0.en.html");
+                                                    : "https://www.apache.org/licenses/LICENSE-2.0");
                                             }
                                         }
                                     }
@@ -1274,8 +1274,8 @@ export component SettingsModal inherits Rectangle {
 
                             Text {
                                 text: root.store-build
-                                    ? "Licensed via Microsoft Store Standard Application License Terms. Dictation runs locally on your PC — review text before sending."
-                                    : "Free open-source software under GNU AGPL-3.0, provided as-is. Dictation runs locally on your PC — review text before sending.";
+                                    ? "Licensed via Microsoft Store Standard Application License Terms. Dictation runs locally on your PC. Review text before sending."
+                                    : "Free open-source software under Apache-2.0, provided as-is. Dictation runs locally on your PC. Review text before sending.";
                                 font-size: Theme.font-size-xs;
                                 color: Theme.text-subtle;
                                 wrap: word-wrap;

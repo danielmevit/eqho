@@ -8,7 +8,7 @@ PublisherSupportUrl: https://github.com/damt-xyz/eqho/issues
 Author: damt.xyz
 PackageName: Eqho
 PackageUrl: https://eqho.damt.xyz/
-License: AGPL-3.0
+License: Apache-2.0
 LicenseUrl: https://github.com/damt-xyz/eqho/blob/main/LICENSE
 Copyright: (c) Daniel Mevit
 ShortDescription: Free, offline voice-to-text dictation. Press a hotkey, speak, and your words appear in any app — 100% local, powered by Whisper.
