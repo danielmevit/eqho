@@ -35,7 +35,7 @@ const body = `# Eqho
 
 ## Build from Source (Windows x64)
 \`\`\`powershell
-git clone https://github.com/danielmevit/eqho.git
+git clone https://github.com/damt-xyz/eqho.git
 cd eqho
 cargo build --manifest-path rust/Cargo.toml -p eqho-app --release
 \`\`\`

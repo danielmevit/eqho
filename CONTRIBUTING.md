@@ -11,7 +11,7 @@ Thanks for your interest! Eqho is a small, focused project — contributions tha
 ## Dev setup
 
 ```bash
-git clone https://github.com/danielmevit/eqho.git
+git clone https://github.com/damt-xyz/eqho.git
 cd eqho
 python -m venv venv && venv\Scripts\activate   # Windows (see README for Linux/macOS deps)
 pip install -r requirements.txt

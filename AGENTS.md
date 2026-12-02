@@ -29,7 +29,7 @@
 ## Commit & push
 - Conventional commits: `type(scope): short description`.
 - Work on `dev`; merge to `main` ONLY on Daniel's explicit release request.
-- One repo since 2026-10-16: `origin` → `github.com/danielmevit/eqho` (**PUBLIC**) — `dev` = all work, `main` = releases. Plain `git push` on `dev` goes to `origin`. The old `danielmevit/Eqho-private` is archived (read-only history).
+- One repo since 2026-10-16: `origin` → `github.com/damt-xyz/eqho` (**PUBLIC**) — `dev` = all work, `main` = releases. Plain `git push` on `dev` goes to `origin`. The old `danielmevit/Eqho-private` is archived (read-only history).
 - Pushing from WSL needs Windows-side credentials: `cmd.exe /c "cd /d D:\Vibe Coding\Eqho && git push"`.
 
 ## Documentation upkeep

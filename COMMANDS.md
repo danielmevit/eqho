@@ -68,7 +68,7 @@ python run.py --smoke
 
 ```powershell
 # One repo (since 2026-10-16):
-#   origin → github.com/danielmevit/eqho   (PUBLIC)
+#   origin → github.com/damt-xyz/eqho      (PUBLIC)
 #   (the old Eqho-private repo is archived, read-only)
 #
 # Two branches:

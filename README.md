@@ -23,20 +23,20 @@
 ## Install
 
 **Windows 10/11 (64-bit):**
-- **GitHub Releases (free, open source):** grab `Eqho-Setup-0.9.5-win-x64.exe` (~14 MB, per-user, no admin prompt, zero VC++ Redistributable required) from [Releases](https://github.com/danielmevit/eqho/releases) → double-click → done. Prefer no installer? Use `Eqho-portable-0.9.5-win-x64.zip` (~29 MB).
+- **GitHub Releases (free, open source):** grab `Eqho-Setup-0.9.5-win-x64.exe` (~14 MB, per-user, no admin prompt, zero VC++ Redistributable required) from [Releases](https://github.com/damt-xyz/eqho/releases) → double-click → done. Prefer no installer? Use `Eqho-portable-0.9.5-win-x64.zip` (~29 MB).
 - **winget:** `winget install eqho`
 - **Microsoft Store (optional):** signed MSIX Store package with automatic updates and a **15-day free trial** (same local dictation engine, built with `--features store`).
 
 **Linux x64 (free, open source — native Rust 0.9.5):**
-- Grab `Eqho-0.9.5-linux-x64.AppImage`, `Eqho-0.9.5-linux-x64.deb` (Ubuntu/Debian/Mint), or `Eqho-0.9.5-linux-x64.tar.gz` from [Releases](https://github.com/danielmevit/eqho/releases) — bundles `whisper.cpp 1.8.4` with Vulkan GPU + 14 dynamic CPU ISA backends, PipeWire/PulseAudio mic capture, and X11 + GNOME Wayland support.
+- Grab `Eqho-0.9.5-linux-x64.AppImage`, `Eqho-0.9.5-linux-x64.deb` (Ubuntu/Debian/Mint), or `Eqho-0.9.5-linux-x64.tar.gz` from [Releases](https://github.com/damt-xyz/eqho/releases) — bundles `whisper.cpp 1.8.4` with Vulkan GPU + 14 dynamic CPU ISA backends, PipeWire/PulseAudio mic capture, and X11 + GNOME Wayland support.
 
 **macOS (Apple Silicon & Intel — native Rust 0.9.5):**
-- Grab `Eqho-0.9.5-macos-arm64.dmg` (M1/M2/M3/M4: Metal GPU + Apple Accelerate + NEON) or `Eqho-0.9.5-macos-x64.dmg` (Intel: Metal + Accelerate + dynamic CPU ISA) from [Releases](https://github.com/danielmevit/eqho/releases). First launch of ad-hoc signed builds: right-click `Eqho.app` → **Open**, then grant Microphone & Accessibility permissions.
+- Grab `Eqho-0.9.5-macos-arm64.dmg` (M1/M2/M3/M4: Metal GPU + Apple Accelerate + NEON) or `Eqho-0.9.5-macos-x64.dmg` (Intel: Metal + Accelerate + dynamic CPU ISA) from [Releases](https://github.com/damt-xyz/eqho/releases). First launch of ad-hoc signed builds: right-click `Eqho.app` → **Open**, then grant Microphone & Accessibility permissions.
 
 **Build from source (Windows x64, Rust 1.95+):**
 
 ```powershell
-git clone https://github.com/danielmevit/eqho.git
+git clone https://github.com/damt-xyz/eqho.git
 cd eqho
 cargo build --manifest-path rust/Cargo.toml -p eqho-app --release
 ```
