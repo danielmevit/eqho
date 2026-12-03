@@ -12,6 +12,7 @@ export const SITE_LANGS: { tag: string; name: string; og: string }[] = [
   ['el', 'Ελληνικά', 'el_GR'], ['bg', 'Български', 'bg_BG'], ['hr', 'Hrvatski', 'hr_HR'], ['sk', 'Slovenčina', 'sk_SK'],
   ['ca', 'Català', 'ca_ES'], ['hi', 'हिन्दी', 'hi_IN'], ['id', 'Bahasa Indonesia', 'id_ID'],
   ['ms', 'Bahasa Melayu', 'ms_MY'], ['th', 'ไทย', 'th_TH'], ['he', 'עברית', 'he_IL'],
+  ['mk', 'Македонски', 'mk_MK'], ['sr-Latn', 'Srpski', 'sr_RS'],
 ].map(([tag, name, og]) => ({ tag, name, og }));
 
 export const DEFAULT_LANG = 'en';
@@ -100,7 +101,7 @@ export function otherLangPaths(page = '') {
 
 /** Flag file (public/assets/flags/<code>.svg) for a site language tag, using the app's flag set. */
 export function flagFor(lang: Lang): string {
-  const map: Record<string, string> = { 'zh-Hans': 'zh', nb: 'no', 'pt-BR': 'br' };
+  const map: Record<string, string> = { 'zh-Hans': 'zh', nb: 'no', 'pt-BR': 'br', mk: 'x/mk', 'sr-Latn': 'x/sr' };
   return `/assets/flags/${map[lang] ?? lang}.svg`;
 }
 

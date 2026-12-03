@@ -6,7 +6,14 @@ import { DEFAULT_LANG, LANGS, LOCALIZED_PAGES, flagFor, languageEndonym, pageLan
 interface Props { lang?: string; page?: string }
 const { lang = DEFAULT_LANG, page = '' } = Astro.props;
 const langTarget = LOCALIZED_PAGES.includes(page) ? page : '';
-const langItems = (LOCALIZED_PAGES.includes(page) ? pageLangs(page) : LANGS).map((l) => ({ lang: l, name: languageEndonym(l), href: pagePath(l, langTarget) }));
+// Menu order: English first (the default), then Latin-alphabet languages A to Z, then the other alphabets in groups.
+const SCRIPT_ORDER: [RegExp, number][] = [[/\p{Script=Latin}/u, 0], [/\p{Script=Greek}/u, 1], [/\p{Script=Cyrillic}/u, 2],
+  [/\p{Script=Hebrew}/u, 3], [/\p{Script=Arabic}/u, 4], [/\p{Script=Devanagari}/u, 5], [/\p{Script=Thai}/u, 6]];
+const scriptRank = (name: string) => { const ch = [...name].find((c) => /\p{L}/u.test(c)) ?? ''; return SCRIPT_ORDER.find(([re]) => re.test(ch))?.[1] ?? 7; };
+const collator = new Intl.Collator('en', { sensitivity: 'base' });
+const langItems = (LOCALIZED_PAGES.includes(page) ? pageLangs(page) : LANGS)
+  .map((l) => ({ lang: l, name: languageEndonym(l), href: pagePath(l, langTarget) }))
+  .sort((x, y) => (x.lang === DEFAULT_LANG ? -1 : y.lang === DEFAULT_LANG ? 1 : scriptRank(x.name) - scriptRank(y.name) || collator.compare(x.name, y.name)));
 const home = pagePath(lang);
 const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.light'), dark: t(lang, 'theme.dark') };
 ---
