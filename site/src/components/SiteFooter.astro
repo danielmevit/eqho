@@ -32,6 +32,7 @@ const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
     <ul>
       <li>{madeA}<a href="https://damt.xyz">damt.xyz</a>{madeB}</li>
       <li>{t(lang, 'footer.copyright')}</li>
+      <li class="f-credit"><a href="/licenses/phosphor-icons.txt">Icons: Phosphor (MIT)</a></li>
     </ul>
   </div>
 </footer>
@@ -50,6 +51,7 @@ const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   a { color: var(--text); text-decoration: none; transition: color var(--ease); }
   .f-group a:hover { color: var(--accent); text-decoration: underline; transition-duration: 0s; }
+  .f-credit a { color: var(--muted); font-size: 0.8125rem; }
   @media (max-width: 760px) {
     .site-footer { grid-template-columns: 1fr 1fr; }
     .f-brand { grid-column: 1 / -1; }

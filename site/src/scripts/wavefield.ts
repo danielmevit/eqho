@@ -22,7 +22,7 @@ export function speech(t: number): { loud: number; tone: number } {
   return { loud: (0.25 + 0.75 * syl) * shape * (0.8 + 0.2 * Math.sin(1.3 * t)), tone: 0.5 + 0.3 * Math.sin(0.9 * t) };
 }
 
-const CALM_CYCLE = 9, CALM_TALK = 2.6;
+const CALM_CYCLE = 3.4, CALM_TALK = 2.6;
 const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FS = `precision mediump float;
 uniform vec2 uRes;uniform vec3 uBase;uniform float uT,uLoud,uTone,uPhase,uMode,uLineY,uFocusX,uGain,uLight;uniform vec2 uC;
@@ -170,10 +170,13 @@ function init() {
   const feed = (fd: Field, dt: number, now: number) => {
     if (fd.rings) { fd.f.step(dt * 0.6, 0.12, 0.5); return; }
     if (fd.calm) {
-      // Calm band: a gentle moving line, and every 9 s a short 2.6 s phrase with the hero's voice envelope.
-      const ct = ((now - t0) / 1000) % CALM_CYCLE;
-      if (ct < CALM_TALK) { const s = speech(ct); fd.f.step(dt, 0.18 + 0.7 * s.loud, s.tone); }
-      else fd.f.step(dt, 0.18, fd.f.tone);
+      // Calm band: alive almost all the time. A 2.6 s phrase, then a 0.8 s quieter breath that keeps moving;
+      // the follower smooths every edge and phase/time never reset, so the loop is seamless.
+      const at = (now - t0) / 1000, ct = at % CALM_CYCLE;
+      const breath = 0.30 + 0.06 * Math.sin(2.1 * at) + 0.04 * Math.sin(3.7 * at + 1.0);
+      const tone = 0.5 + 0.25 * Math.sin(0.7 * at);
+      if (ct < CALM_TALK) { const s = speech(ct); fd.f.step(dt, breath + 0.42 * s.loud, tone); }
+      else fd.f.step(dt, breath, tone);
       return;
     }
     const demo = (window as any).EqhoDemo as { speakingAt?: () => number | null } | undefined;

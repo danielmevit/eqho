@@ -1,6 +1,19 @@
 ---
 import Shot from './Shot.astro';
 import WaveField from './WaveField.astro';
+// Phosphor Icons (Regular, MIT, unmodified SVGs; licence in public/licenses/phosphor-icons.txt).
+import icClipboard from '../icons/clipboard-text.svg?raw';
+import icBook from '../icons/book-open-text.svg?raw';
+import icMic from '../icons/microphone.svg?raw';
+import icLifebuoy from '../icons/lifebuoy.svg?raw';
+import icHistory from '../icons/clock-counter-clockwise.svg?raw';
+import icSpeaker from '../icons/speaker-low.svg?raw';
+import icHalf from '../icons/circle-half.svg?raw';
+import icCompass from '../icons/compass.svg?raw';
+import icUserMinus from '../icons/user-minus.svg?raw';
+import icReceiptX from '../icons/receipt-x.svg?raw';
+import icCode from '../icons/code.svg?raw';
+const ico = (svg: string) => svg.replace('<svg ', '<svg aria-hidden="true" focusable="false" ');
 import { LEGACY_URL, STORE_URL, VERSION } from '../lib/site';
 import { pageLink, pagePath, shortTag, t, tSplit } from '../lib/i18n';
 
@@ -21,12 +34,12 @@ function keyParts(s: string): { text: string; key: boolean }[] {
 // i18n-keys: how.s1.title how.s1.body how.s2.title how.s2.body how.s3.title how.s3.body
 const steps = [1, 2, 3].map((n) => ({ n, title: t(lang, `how.s${n}.title`), body: t(lang, `how.s${n}.body`) }));
 // i18n-keys: private.p1.title private.p1.body private.p2.title private.p2.body private.p3.title private.p3.body
-const points = [1, 2, 3].map((n) => ({ title: t(lang, `private.p${n}.title`), body: t(lang, `private.p${n}.body`) }));
+const points = [1, 2, 3].map((n) => ({ icon: ico([icUserMinus, icReceiptX, icCode][n - 1]), title: t(lang, `private.p${n}.title`), body: t(lang, `private.p${n}.body`) }));
 // i18n-keys: speed.stat1.value speed.stat1.label speed.stat2.value speed.stat2.label speed.stat3.value speed.stat3.label
 const stats = [1, 2, 3].map((n) => ({ value: t(lang, `speed.stat${n}.value`), label: t(lang, `speed.stat${n}.label`) }));
 // i18n-keys: details.d1.title details.d1.body details.d2.title details.d2.body details.d3.title details.d3.body details.d4.title details.d4.body
 // i18n-keys: details.d5.title details.d5.body details.d6.title details.d6.body details.d7.title details.d7.body details.d8.title details.d8.body
-const details = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ title: t(lang, `details.d${n}.title`), body: t(lang, `details.d${n}.body`) }));
+const details = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ icon: ico([icClipboard, icBook, icMic, icLifebuoy, icHistory, icSpeaker, icHalf, icCompass][n - 1]), title: t(lang, `details.d${n}.title`), body: t(lang, `details.d${n}.body`) }));
 
 const TUNED: [string, string][] = [
   ['en', 'English'], ['es', 'Español'], ['zh', '中文'], ['ja', '日本語'], ['ko', '한국어'], ['vi', 'Tiếng Việt'],
@@ -200,7 +213,7 @@ const faqLd = {
   <dl class="points">
     {points.map((p) => (
       <div>
-        <dt>{p.title}</dt>
+        <dt><span class="ic" set:html={p.icon} />{p.title}</dt>
         <dd>{p.body}</dd>
       </div>
     ))}
@@ -275,6 +288,7 @@ const faqLd = {
   <ul class="details">
     {details.map((d) => (
       <li>
+        <span class="ic" set:html={d.icon} />
         <h3>{d.title}</h3>
         <p class="muted">{d.body}</p>
       </li>
@@ -431,6 +445,12 @@ const faqLd = {
   }
   .split :global(.shot) { justify-self: center; }
 
+  /* Phosphor icon squares (like the app's rounded-square icon buttons) */
+  .ic {
+    display: grid; place-items: center; inline-size: 38px; block-size: 38px; margin-block-end: 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 9px; color: var(--accent);
+  }
+  .ic :global(svg) { inline-size: 21px; block-size: 21px; display: block; }
   /* Privacy points */
   .points { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 clamp(24px, 4vw, 64px); }
   @media (min-width: 820px) { .points { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
