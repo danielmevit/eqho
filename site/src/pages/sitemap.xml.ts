@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { LANGS, LOCALIZED_PAGES, SITE, pagePath } from '../lib/i18n';
+import { LOCALIZED_PAGES, SITE, pageLangs, pagePath } from '../lib/i18n';
 
 const LASTMOD = '2026-11-27';
 const META: Record<string, { freq: string; prio: string }> = {
@@ -19,7 +19,7 @@ function entry(loc: string, page: string, alts: string[]) {
 
 export const GET: APIRoute = () => {
   const urls: string[] = [];
-  for (const page of LOCALIZED_PAGES) for (const l of LANGS) urls.push(entry(SITE + pagePath(l, page), page, LANGS));
+  for (const page of LOCALIZED_PAGES) for (const l of pageLangs(page)) urls.push(entry(SITE + pagePath(l, page), page, pageLangs(page)));
   urls.push(entry(`${SITE}/changelog/`, 'changelog', ['en']));
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">

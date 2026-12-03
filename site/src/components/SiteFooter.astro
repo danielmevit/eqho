@@ -2,7 +2,7 @@
 import Wordmark from './Wordmark.astro';
 import WaveField from './WaveField.astro';
 import { REPO_URL, STORE_URL, SUPPORT_EMAIL } from '../lib/site';
-import { DEFAULT_LANG, pagePath, t, tSplit } from '../lib/i18n';
+import { DEFAULT_LANG, pageLink, pagePath, t, tSplit } from '../lib/i18n';
 interface Props { lang?: string }
 const { lang = DEFAULT_LANG } = Astro.props;
 const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
@@ -16,7 +16,7 @@ const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
     <h2>{t(lang, 'footer.get')}</h2>
     <ul>
       <li><a href={STORE_URL}>{t(lang, 'footer.store')}</a></li>
-      <li><a href={pagePath(lang, 'changelog')}>{t(lang, 'footer.changelog')}</a></li>
+      <li><a href="/changelog/" hreflang={lang === 'en' ? undefined : 'en'}>{t(lang, 'footer.changelog')}</a></li>
       <li><a href={REPO_URL}>{t(lang, 'footer.source')}</a></li>
     </ul>
   </div>
@@ -24,7 +24,7 @@ const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
     <h2>{t(lang, 'footer.help')}</h2>
     <ul>
       <li><a href={`mailto:${SUPPORT_EMAIL}`}>{t(lang, 'footer.support')}</a></li>
-      <li><a href={pagePath(lang, 'privacy')}>{t(lang, 'footer.privacy')}</a></li>
+      <li><a href={pageLink(lang, 'privacy').href} hreflang={pageLink(lang, 'privacy').hreflang}>{t(lang, 'footer.privacy')}</a></li>
     </ul>
   </div>
   <div class="f-group">

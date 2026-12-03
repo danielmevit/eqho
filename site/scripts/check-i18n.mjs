@@ -34,12 +34,16 @@ if (!bad) console.log(`check-i18n: en ${Object.keys(en).length} keys, ${used.siz
 const ph = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
 const count = (s, m) => s.split(m).length - 1;
 const dir = path.join(root, 'src/i18n');
+// While PRIVACY_TRANSLATED is false (src/lib/features.ts) the privacy.* keys are optional in other languages,
+// but any that are present are still checked.
+const privacyTranslated = /export const PRIVACY_TRANSLATED\s*=\s*true\b/.test(fs.readFileSync(path.join(root, 'src/lib/features.ts'), 'utf8'));
+const optional = (k) => !privacyTranslated && k.startsWith('privacy.');
 for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'en.json').sort()) {
   const tag = f.replace(/\.json$/, '');
   const tr = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   const errs = [];
   for (const k of Object.keys(en)) {
-    if (!(k in tr)) { errs.push(`missing ${k}`); continue; }
+    if (!(k in tr)) { if (!optional(k)) errs.push(`missing ${k}`); continue; }
     if (typeof tr[k] !== 'string') { errs.push(`${k}: not a string`); continue; }
     if (ph(tr[k]) !== ph(en[k])) errs.push(`${k}: placeholders {${ph(tr[k])}} vs en {${ph(en[k])}}`);
     if (count(tr[k], '**') !== count(en[k], '**')) errs.push(`${k}: ** count differs`);

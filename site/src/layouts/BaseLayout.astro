@@ -2,7 +2,7 @@
 import '@fontsource-variable/inter';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
-import { DEFAULT_LANG, LANGS, LOCALIZED_PAGES, SITE, dir, ogLocaleFor, pagePath, t } from '../lib/i18n';
+import { DEFAULT_LANG, LANGS, LOCALIZED_PAGES, SITE, pageLangs, dir, ogLocaleFor, pagePath, t } from '../lib/i18n';
 
 const KEYWORDS = 'speech to text, voice to text, dictation software, offline speech recognition, dictation app, voice typing for Windows, OpenAI Whisper app, whisper.cpp GUI, Rust dictation app, Vulkan speech to text, AMD GPU dictation, AMD Radeon voice to text, Intel Arc dictation, cross-vendor GPU transcription, private speech to text, local voice recognition, no-cloud transcription';
 
@@ -17,7 +17,7 @@ interface Props {
 const { lang = DEFAULT_LANG, title, description, page, ogType = 'website' } = Astro.props;
 const localized = LOCALIZED_PAGES.includes(page);
 const canonical = SITE + pagePath(lang, page);
-const alternates = (localized ? LANGS : [DEFAULT_LANG]).map((l) => ({ lang: l, href: SITE + pagePath(l, page) }));
+const alternates = (localized ? pageLangs(page) : [DEFAULT_LANG]).map((l) => ({ lang: l, href: SITE + pagePath(l, page) }));
 const keywords = page === '' ? KEYWORDS : undefined;
 const ogImage = `${SITE}/assets/og-eqho.png`;
 ---
@@ -264,6 +264,8 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
   }
   .doc strong { font-weight: 600; }
 
+  /* Japanese: keep words together when headings wrap (supporting browsers). */
+  :lang(ja) :is(h1, h2, h3) { word-break: auto-phrase; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   }

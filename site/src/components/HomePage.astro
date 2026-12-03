@@ -2,7 +2,7 @@
 import Shot from './Shot.astro';
 import WaveField from './WaveField.astro';
 import { LEGACY_URL, STORE_URL, VERSION } from '../lib/site';
-import { pagePath, shortTag, t, tSplit } from '../lib/i18n';
+import { pageLink, pagePath, shortTag, t, tSplit } from '../lib/i18n';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
@@ -67,8 +67,8 @@ const groups = [
 const experimental = chips(EXPERIMENTAL);
 
 // i18n-keys: faq.q1 faq.a1 faq.q2 faq.a2 faq.q3 faq.a3 faq.q4 faq.a4 faq.q5 faq.a5 faq.q6 faq.a6 faq.q7 faq.a7 faq.q8 faq.a8
-const LINKS: Record<number, { key: string; href: string }> = {
-  2: { key: 'faq.a2Link', href: pagePath(lang, 'privacy') },
+const LINKS: Record<number, { key: string; href: string; hreflang?: string }> = {
+  2: { key: 'faq.a2Link', ...pageLink(lang, 'privacy') },
   7: { key: 'faq.a7Link', href: LEGACY_URL },
 };
 const faq = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
@@ -77,7 +77,7 @@ const faq = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
   const linkText = link ? (n === 2 ? t(lang, 'faq.a2Link') : t(lang, 'faq.a7Link')) : '';
   return {
     q: t(lang, `faq.q${n}`),
-    a, b, link: link ? { text: linkText, href: link.href } : null,
+    a, b, link: link ? { text: linkText, href: link.href, hreflang: link.hreflang } : null,
     plain: t(lang, `faq.a${n}`, { link: linkText }),
   };
 });
@@ -107,8 +107,8 @@ const faqLd = {
   mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.plain } })),
 };
 ---
-<script type="application/ld+json" set:html={JSON.stringify(appLd(t(lang, 'meta.description')))} />
-<script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
+<script type="application/ld+json" set:html={JSON.stringify(appLd(t(lang, 'meta.description'))).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')} />
+<script type="application/ld+json" set:html={JSON.stringify(faqLd).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')} />
 
 <!-- 1. Hero -->
 <section class="band hero" data-wf="active">
@@ -195,7 +195,7 @@ const faqLd = {
     <span class="label">{t(lang, 'private.label')}</span>
     <h2 id="private-h">{t(lang, 'private.title')}</h2>
     <p class="sub">{t(lang, 'private.body')}</p>
-    <p class="more"><a href={pagePath(lang, 'privacy')}>{t(lang, 'private.link')}</a></p>
+    <p class="more"><a href={pageLink(lang, 'privacy').href} hreflang={pageLink(lang, 'privacy').hreflang}>{t(lang, 'private.link')}</a></p>
   </div>
   <dl class="points">
     {points.map((p) => (
@@ -311,7 +311,7 @@ const faqLd = {
     {faq.map((f) => (
       <details>
         <summary><span>{f.q}</span><span class="pm" aria-hidden="true"></span></summary>
-        <p>{f.a}{f.link && <a href={f.link.href}>{f.link.text}</a>}{f.b}</p>
+        <p>{f.a}{f.link && <a href={f.link.href} hreflang={f.link.hreflang}>{f.link.text}</a>}{f.b}</p>
       </details>
     ))}
   </div>

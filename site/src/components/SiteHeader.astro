@@ -2,11 +2,11 @@
 import Wordmark from './Wordmark.astro';
 import Mark from './Mark.astro';
 import { REPO_URL, STORE_URL } from '../lib/site';
-import { DEFAULT_LANG, LANGS, LOCALIZED_PAGES, flagFor, languageEndonym, pagePath, shortTag, t } from '../lib/i18n';
+import { DEFAULT_LANG, LANGS, LOCALIZED_PAGES, flagFor, languageEndonym, pageLangs, pagePath, shortTag, t } from '../lib/i18n';
 interface Props { lang?: string; page?: string }
 const { lang = DEFAULT_LANG, page = '' } = Astro.props;
 const langTarget = LOCALIZED_PAGES.includes(page) ? page : '';
-const langItems = LANGS.map((l) => ({ lang: l, name: languageEndonym(l), href: pagePath(l, langTarget) }));
+const langItems = (LOCALIZED_PAGES.includes(page) ? pageLangs(page) : LANGS).map((l) => ({ lang: l, name: languageEndonym(l), href: pagePath(l, langTarget) }));
 const home = pagePath(lang);
 const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.light'), dark: t(lang, 'theme.dark') };
 ---

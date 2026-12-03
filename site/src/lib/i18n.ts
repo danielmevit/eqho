@@ -1,4 +1,5 @@
 import en from '../i18n/en.json';
+import { PRIVACY_TRANSLATED } from './features';
 
 /** The 33 site languages, in menu order: tag, endonym, Open Graph locale. */
 export const SITE_LANGS: { tag: string; name: string; og: string }[] = [
@@ -82,8 +83,19 @@ export function pagePath(lang: Lang, page = ''): string {
 /** Pages that exist in every language (the changelog stays English only). */
 export const LOCALIZED_PAGES = ['', 'privacy'];
 
-export function otherLangPaths() {
-  return LANGS.filter((l) => l !== DEFAULT_LANG).map((lang) => ({ params: { lang }, props: { lang } }));
+/** Languages a localized page is built in (the privacy page stays English until PRIVACY_TRANSLATED). */
+export function pageLangs(page = ''): string[] {
+  return page === 'privacy' && !PRIVACY_TRANSLATED ? [DEFAULT_LANG] : LANGS;
+}
+
+/** Link to a page as seen from `lang`: its own version if built, else English (with hreflang="en"). */
+export function pageLink(lang: Lang, page = ''): { href: string; hreflang?: string } {
+  const l = pageLangs(page).includes(lang) ? lang : DEFAULT_LANG;
+  return { href: pagePath(l, page), hreflang: l !== lang ? l : undefined };
+}
+
+export function otherLangPaths(page = '') {
+  return pageLangs(page).filter((l) => l !== DEFAULT_LANG).map((lang) => ({ params: { lang }, props: { lang } }));
 }
 
 /** Flag file (public/assets/flags/<code>.svg) for a site language tag, using the app's flag set. */
