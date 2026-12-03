@@ -14,7 +14,7 @@ import icUserMinus from '../icons/user-minus.svg?raw';
 import icReceiptX from '../icons/receipt-x.svg?raw';
 import icCode from '../icons/code.svg?raw';
 const ico = (svg: string) => svg.replace('<svg ', '<svg aria-hidden="true" focusable="false" ');
-import { LEGACY_URL, STORE_URL, VERSION } from '../lib/site';
+import { RELEASES_URL, STORE_URL, VERSION } from '../lib/site';
 import { pageLink, pagePath, shortTag, t, tSplit } from '../lib/i18n';
 
 interface Props { lang: string }
@@ -82,7 +82,7 @@ const experimental = chips(EXPERIMENTAL);
 // i18n-keys: faq.q1 faq.a1 faq.q2 faq.a2 faq.q3 faq.a3 faq.q4 faq.a4 faq.q5 faq.a5 faq.q6 faq.a6 faq.q7 faq.a7 faq.q8 faq.a8
 const LINKS: Record<number, { key: string; href: string; hreflang?: string }> = {
   2: { key: 'faq.a2Link', ...pageLink(lang, 'privacy') },
-  7: { key: 'faq.a7Link', href: LEGACY_URL },
+  7: { key: 'faq.a7Link', href: RELEASES_URL },
 };
 const faq = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
   const link = LINKS[n];
@@ -103,7 +103,7 @@ const appLd = (description: string) => ({
   '@type': 'SoftwareApplication',
   name: 'Eqho',
   applicationCategory: 'UtilitiesApplication',
-  operatingSystem: 'Windows 10, Windows 11',
+  operatingSystem: 'Windows 10, Windows 11, Linux, macOS',
   description,
   url: `https://eqho.damt.xyz${pagePath(lang)}`,
   downloadUrl: STORE_URL,
@@ -311,7 +311,7 @@ const faqLd = {
       <span class="btn play-chip play-only" role="img" aria-label={t(lang, 'play.soonAria')}><img src="/assets/brand/google-play.svg" alt="" width="17" height="18" /><span aria-hidden="true">{t(lang, 'play.soon')}</span></span>
   </div>
   <p class="req">{t(lang, 'start.req')}</p>
-  <p class="req">{otherA}<a href={LEGACY_URL}>{t(lang, 'start.otherLink')}</a>{otherB}</p>
+  <p class="req">{otherA}<a href={RELEASES_URL}>{t(lang, 'start.otherLink')}</a>{otherB}</p>
   </div>
 </section>
 

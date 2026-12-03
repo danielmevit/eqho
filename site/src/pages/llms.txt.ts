@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { LEGACY_URL, REPO_URL, STORE_URL, VERSION } from '../lib/site';
+import { RELEASES_URL, REPO_URL, STORE_URL, VERSION } from '../lib/site';
 
 // Generated so the Store link comes from the single STORE_URL constant.
 const body = `# Eqho
@@ -10,7 +10,7 @@ const body = `# Eqho
 - Get it: Microsoft Store (publisher page until the listing is live), ${STORE_URL}
 - Price: a one-time purchase after a 15-day free trial. No subscription, no word limits, no ads.
 - Source code: ${REPO_URL} (Apache-2.0)
-- Previous version 0.8.10 for Linux and macOS: ${LEGACY_URL}
+- Linux and macOS builds: ${RELEASES_URL}
 - Support: support@damt.xyz
 - Author: Daniel Mevit (https://damt.xyz)
 - Development: built by damt.xyz with extensive use of generative AI tools (code, tests, documentation,
@@ -22,7 +22,7 @@ const body = `# Eqho
 * Language & UI: Rust 1.95 + Slint 1.19 (\`renderer-software\`) + native Win32 per-pixel alpha overlay (\`Eqho.exe\`, static CRT, ~3.4 MB idle RAM, ~38 ms startup)
 * Engine: OpenAI Whisper via out-of-process \`whisper.cpp 1.8.4\` (\`--model-host\` child process)
 * Hardware Acceleration: Cross-vendor Vulkan GPU (NVIDIA, AMD, Intel — no CUDA Toolkit required) plus clean-PC multi-threaded CPU inference (\`GGML_OPENMP=OFF\`, multi-ISA dispatch) and compact Q5 quantized GGML models
-* Environments: 64-bit Windows 10/11 (primary, native Rust ${VERSION}; no 32-bit build); a macOS version is in development; legacy Python 0.8.x builds remain available for Linux X11 and macOS
+* Environments: native Rust ${VERSION} for 64-bit Windows 10/11 (Microsoft Store), Linux x64 (AppImage, .deb, tar.gz) and macOS (Apple silicon and Intel); no 32-bit build.
 
 ## Key Features & Differentiators
 * **Universal Dictation:** Types into any focused application (Word, browsers, Slack, IDEs) via private clipboard paste or simulated Unicode typing, with per-app paste rules and focus verification.
