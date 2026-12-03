@@ -22,6 +22,7 @@ export function speech(t: number): { loud: number; tone: number } {
   return { loud: (0.25 + 0.75 * syl) * shape * (0.8 + 0.2 * Math.sin(1.3 * t)), tone: 0.5 + 0.3 * Math.sin(0.9 * t) };
 }
 
+const CALM_CYCLE = 9, CALM_TALK = 2.6;
 const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FS = `precision mediump float;
 uniform vec2 uRes;uniform vec3 uBase;uniform float uT,uLoud,uTone,uPhase,uMode,uLineY,uFocusX,uGain;uniform vec2 uC;
@@ -49,8 +50,8 @@ void main(){
     col+=mix(vec3(0.035,0.06,0.14),vec3(0.08,0.17,0.42),drift*0.55)*0.9*gs(y-uLineY,0.10)*focus;
   } else {
     vec2 q=(vec2(x,y)-uC)*vec2(0.55,1.0);float d=length(q);
-    for(int i=0;i<5;i++){
-      float ph=fract(0.05*uT+float(i)/5.0);float r=ph*1.6;float th=0.008+0.02*ph;
+    for(int i=0;i<7;i++){
+      float ph=fract(0.07*uT+float(i)/7.0);float r=ph*1.6;float th=0.008+0.02*ph;
       float f=(1.0-ph)*(1.0-ph)*smoothstep(0.0,0.12,ph)*(0.15+0.85*uLoud);
       col+=W*ln(d-r,th)*f;
     }
@@ -159,18 +160,28 @@ function init() {
     gl.uniform2f(u.uC, g.c[0], g.c[1]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  const feed = (fd: Field, dt: number) => {
-    if (fd.calm) { fd.f.step(dt * 0.6, 0.12, 0.5); return; }
+  const feed = (fd: Field, dt: number, now: number) => {
+    if (fd.rings) { fd.f.step(dt * 0.6, 0.12, 0.5); return; }
+    if (fd.calm) {
+      // Calm band: a gentle moving line, and every 9 s a short 2.6 s phrase with the hero's voice envelope.
+      const ct = ((now - t0) / 1000) % CALM_CYCLE;
+      if (ct < CALM_TALK) { const s = speech(ct); fd.f.step(dt, 0.18 + 0.7 * s.loud, s.tone); }
+      else fd.f.step(dt, 0.18, fd.f.tone);
+      return;
+    }
     const demo = (window as any).EqhoDemo as { speakingAt?: () => number | null } | undefined;
     const st = demo?.speakingAt?.() ?? null;
-    if (st === null) fd.f.step(dt, 0, fd.f.tone);
+    if (st === null) fd.f.step(dt, 0.14, fd.f.tone);
     else { const s = speech(st); fd.f.step(dt, s.loud, s.tone); }
   };
   function frame(now: number, once = false) {
     raf = 0;
     if (once) {
       for (const fd of fields) {
-        if (!fd.calm) { fd.f.loud = 0.55; fd.f.tone = 0.5; fd.f.phase = 1.2; } else { fd.f.loud = 0.12; fd.f.phase = 0.6; }
+        // Reduced motion: one still frame that still clearly shows the curves.
+        if (fd.rings) { fd.f.loud = 0.35; fd.f.phase = 0.6; }
+        else if (!fd.calm) { fd.f.loud = 0.85; fd.f.tone = 0.55; fd.f.phase = 1.9; }
+        else { fd.f.loud = 0.6; fd.f.tone = 0.5; fd.f.phase = 2.4; }
         draw(fd, t0 + 4000);
       }
       return;
@@ -179,7 +190,7 @@ function init() {
     if (!any) return;
     if (now - lastDraw >= 1000 / 30 - 2) {
       const ddt = Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
-      for (const fd of fields) { feed(fd, ddt); if (fd.visible) draw(fd, now); }
+      for (const fd of fields) { feed(fd, ddt, now); if (fd.visible) draw(fd, now); }
     }
     raf = requestAnimationFrame((n) => frame(n));
   }

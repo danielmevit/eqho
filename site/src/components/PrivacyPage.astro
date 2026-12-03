@@ -1,6 +1,7 @@
 ---
 import { SUPPORT_EMAIL } from '../lib/site';
 import { ANALYTICS_OPT_IN } from '../lib/features';
+import UsageAnalytics from './UsageAnalytics.astro';
 import { t, tRich } from '../lib/i18n';
 interface Props { lang: string }
 const { lang } = Astro.props;
@@ -9,8 +10,9 @@ const mail = { link: { href: `mailto:${SUPPORT_EMAIL}`, text: SUPPORT_EMAIL } };
 type Block = ['p', string] | ['ul', string[]];
 // i18n-keys: privacy.mic.title privacy.mic.p1 privacy.mic.p2
 // i18n-keys: privacy.files.title privacy.files.p1 privacy.files.li1 privacy.files.li2 privacy.files.li3 privacy.files.li4 privacy.files.li5 privacy.files.p2
-// i18n-keys: privacy.network.title privacy.network.intro privacy.network.introNoAnalytics privacy.network.li1 privacy.network.li2 privacy.network.analytics
+// i18n-keys: privacy.network.title privacy.network.intro privacy.network.introNoAnalytics privacy.network.li1 privacy.network.li2 privacy.network.analytics privacy.network.analyticsLink
 // i18n-keys: privacy.clipboard.title privacy.clipboard.p1 privacy.ai.title privacy.ai.p1 privacy.ai.p2 privacy.ai.p3
+// i18n-keys: privacy.lede privacy.ledeAnalytics
 // i18n-keys: privacy.site.title privacy.site.p1 privacy.site.p2
 const sections: { id: string; blocks: Block[] }[] = [
   { id: 'mic', blocks: [['p', 'p1'], ['p', 'p2']] },
@@ -31,14 +33,17 @@ const r = (id: string, k: string) => tRich(lang, `privacy.${id}.${k}`, mail);
 <div class="doc">
   <header class="doc-head">
     <h1>{t(lang, 'privacy.title')}</h1>
-    <p class="lede">{t(lang, 'privacy.lede')}</p>
+    <p class="lede">{t(lang, ANALYTICS_OPT_IN ? 'privacy.ledeAnalytics' : 'privacy.lede')}</p>
   </header>
+  {ANALYTICS_OPT_IN && <UsageAnalytics lang={lang} filesId="files" />}
   {sections.map((s) => (
-    <section class="doc-sec">
+    <section class="doc-sec" id={s.id}>
       <h2>{t(lang, `privacy.${s.id}.title`)}</h2>
       <div class="body">
         {s.blocks.map((b) =>
-          b[0] === 'p' ? <p set:html={r(s.id, b[1])} /> : <ul>{b[1].map((k) => <li set:html={r(s.id, k)} />)}</ul>
+          b[0] === 'p' ? <p set:html={r(s.id, b[1])} /> : <ul>{b[1].map((k) => k === 'analytics'
+            ? <li><span set:html={r(s.id, k)} /> <a href="#usage-analytics">{t(lang, 'privacy.network.analyticsLink')}</a></li>
+            : <li set:html={r(s.id, k)} />)}</ul>
         )}
       </div>
     </section>

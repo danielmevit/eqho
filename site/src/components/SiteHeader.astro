@@ -20,6 +20,7 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
       <a href={`${home}#faq`}>{t(lang, 'nav.faq')}</a>
     </div>
     <div class="tools">
+      {langItems.length > 1 && (
         <div class="lang-menu" id="lang-menu">
           <button class="lang-btn" type="button" id="lang-btn" aria-expanded="false" aria-controls="lang-list"
             aria-label={`${t(lang, 'nav.language')}: ${languageEndonym(lang)}`}>
@@ -35,6 +36,7 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
             </ul>
           </div>
         </div>
+      )}
       <a class="btn btn-fill cta ms-only" href={STORE_URL} aria-label={t(lang, 'nav.storeAria')}><img class="ms-logo" src="/assets/brand/ms-store.svg" alt="" width="18" height="18" /><span class="cta-long">{t(lang, 'nav.store')}</span><span class="cta-short">{t(lang, 'nav.storeShort')}</span></a>
       <span class="icon-btn play-icon play-only" role="img" aria-label={t(lang, 'play.soonAria')}><img src="/assets/brand/google-play.svg" alt="" width="17" height="18" /></span>
       <a class="icon-btn" href={REPO_URL} aria-label={t(lang, 'nav.github')} title={t(lang, 'nav.github')}>

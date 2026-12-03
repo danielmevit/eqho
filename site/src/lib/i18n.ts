@@ -96,3 +96,14 @@ export function flagFor(lang: Lang): string {
 export function shortTag(lang: Lang): string {
   return lang.split('-')[0].toUpperCase();
 }
+
+/**
+ * Like tRich, but `{name}` placeholders are filled with HTML fragments built in code (never from JSON),
+ * such as `<code>settings.json</code>`. The translated text itself is still escaped.
+ */
+export function tHtml(lang: Lang, key: string, parts: Record<string, string> = {}): string {
+  return tRich(lang, key).replace(/\{(\w+)\}/g, (m, n) => (n in parts ? parts[n] : m));
+}
+
+/** Escapes text for use inside an HTML fragment passed to tHtml. */
+export const escHtml = esc;

@@ -1,0 +1,164 @@
+---
+// Privacy page: the opt-in anonymous usage analytics section (same structure as Ocy's #usage-stats).
+import { SUPPORT_EMAIL } from '../lib/site';
+import { escHtml, t, tHtml } from '../lib/i18n';
+interface Props { lang: string; filesId: string }
+const { lang, filesId } = Astro.props;
+const code = (s: string) => `<code>${escHtml(s)}</code>`;
+const strong = (s: string) => `<strong>${escHtml(s)}</strong>`;
+const support = `<a href="mailto:${SUPPORT_EMAIL}">${escHtml(SUPPORT_EMAIL)}</a>`;
+const key = code('analytics_distinct_id');
+const file = `<a href="#${filesId}">${code('settings.json')}</a>`;
+const u = (k: string, parts: Record<string, string> = {}) => tHtml(lang, `privacy.usage.${k}`, parts);
+
+// i18n-keys: privacy.usage.e.optedIn privacy.usage.e.started privacy.usage.e.onboarding privacy.usage.e.model privacy.usage.e.dictation
+const events: [string, string][] = [
+  ['optedIn', 'analytics_opted_in'], ['started', 'app_started'], ['onboarding', 'onboarding_completed'],
+  ['model', 'model_downloaded'], ['dictation', 'dictation_completed'],
+];
+// i18n-keys: privacy.usage.f.distinctId privacy.usage.f.personProfile privacy.usage.f.geoip privacy.usage.f.ip privacy.usage.f.lib
+// i18n-keys: privacy.usage.f.os privacy.usage.f.deviceType privacy.usage.f.app privacy.usage.f.appVersion privacy.usage.f.edition
+// i18n-keys: privacy.usage.f.arch privacy.usage.f.hardwareTier privacy.usage.f.engine privacy.usage.f.delivery privacy.usage.f.language
+// i18n-keys: privacy.usage.f.model privacy.usage.f.skipped privacy.usage.f.volumeDuck
+const fields: [string[], string[], string][] = [
+  [['distinct_id'], ['639bf9e3-…'], 'distinctId'],
+  [['$process_person_profile'], ['false'], 'personProfile'],
+  [['$geoip_disable'], ['true'], 'geoip'],
+  [['$ip'], ['null'], 'ip'],
+  [['$lib', '$lib_version'], ['damt-analytics'], 'lib'],
+  [['$os', 'os'], ['Windows', 'windows'], 'os'],
+  [['$device_type'], ['Desktop'], 'deviceType'],
+  [['app'], ['eqho'], 'app'],
+  [['app_version'], ['0.9.5'], 'appVersion'],
+  [['edition'], ['store'], 'edition'],
+  [['arch'], ['x86_64'], 'arch'],
+  [['hardware_tier'], ['gpu_mid'], 'hardwareTier'],
+  [['engine_backend'], ['vulkan'], 'engine'],
+  [['delivery_mode'], ['live'], 'delivery'],
+  [['language'], ['en'], 'language'],
+  [['model'], ['distil-large-v3'], 'model'],
+  [['skipped'], ['false'], 'skipped'],
+  [['volume_duck'], ['true'], 'volumeDuck'],
+];
+const codes = (list: string[]) => list.map(code).join(', ');
+const cols = { field: t(lang, 'privacy.usage.table.field'), example: t(lang, 'privacy.usage.table.example'), meaning: t(lang, 'privacy.usage.table.meaning') };
+// i18n-keys: privacy.usage.howBody privacy.usage.whereBody privacy.usage.pcBody privacy.usage.rightsBody privacy.usage.neverBody privacy.usage.stopBody privacy.usage.deleteBody
+// i18n-keys: privacy.usage.howHeading privacy.usage.whereHeading privacy.usage.pcHeading privacy.usage.rightsHeading
+const cards: [string, string][] = [
+  ['how', u('howBody', { host: code('eu.i.posthog.com') })],
+  ['where', u('whereBody', { retention: escHtml(t(lang, 'privacy.usage.retention')) })],
+  ['pc', u('pcBody', { key, file })],
+  ['rights', u('rightsBody', { support })],
+];
+---
+<article class="usage" id="usage-analytics" aria-labelledby="usage-analytics-h">
+  <h2 id="usage-analytics-h" class="usage-title">{t(lang, 'privacy.usage.heading')}</h2>
+  <div class="usage-plain">
+    <p class="eyebrow">{t(lang, 'privacy.usage.plainLabel')}</p>
+    <p class="plain-text">{t(lang, 'privacy.usage.plain')}</p>
+  </div>
+
+  <section class="usage-part" aria-labelledby="usage-details-h">
+    <div class="part-head">
+      <h2 id="usage-details-h">{t(lang, 'privacy.usage.detailsHeading')}</h2>
+      <p>{t(lang, 'privacy.usage.detailsIntro')}</p>
+    </div>
+    <div class="usage-block">
+      <h3>{t(lang, 'privacy.usage.eventsHeading')}</h3>
+      <ul class="usage-list">
+        {events.map(([k, name]) => <li set:html={u(`e.${k}`, { name: code(name) })} />)}
+      </ul>
+      <table class="field-table">
+        <caption>{t(lang, 'privacy.usage.table.caption')}</caption>
+        <thead><tr><th scope="col">{cols.field}</th><th scope="col">{cols.example}</th><th scope="col">{cols.meaning}</th></tr></thead>
+        <tbody>
+          {fields.map(([f, ex, k]) => (
+            <tr>
+              <th scope="row" data-label={cols.field}><span class="cell" set:html={codes(f)} /></th>
+              <td data-label={cols.example}><span class="cell" set:html={codes(ex)} /></td>
+              <td data-label={cols.meaning}><span class="cell">{t(lang, `privacy.usage.f.${k}`)}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>{t(lang, 'privacy.usage.commonNote')}</p>
+      <h3 class="never-head">{t(lang, 'privacy.usage.neverHeading')}</h3>
+      <p set:html={u('neverBody')} />
+    </div>
+    <div class="usage-grid">
+      {cards.map(([k, html]) => (
+        <div class="usage-block">
+          <h3>{t(lang, `privacy.usage.${k}Heading`)}</h3>
+          <p set:html={html} />
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="usage-part" id="usage-analytics-choices" aria-labelledby="usage-choices-h">
+    <div class="part-head"><h2 id="usage-choices-h">{t(lang, 'privacy.usage.choicesHeading')}</h2></div>
+    <ul class="choice-list">
+      <li>
+        <strong class="choice-title">{t(lang, 'privacy.usage.stopTitle')}</strong>
+        <p set:html={u('stopBody', { switch: strong('Share Anonymous Usage Analytics'), path: strong('Settings → Data & Storage') })} />
+      </li>
+      <li>
+        <strong class="choice-title">{t(lang, 'privacy.usage.deleteTitle')}</strong>
+        <p set:html={u('deleteBody', { support, key, file })} />
+      </li>
+    </ul>
+  </section>
+</article>
+
+<style>
+  .usage {
+    display: flex; flex-direction: column; gap: clamp(20px, 2.4vw, 36px);
+    border-block-start: 1px solid var(--line); padding-block: 32px;
+  }
+  .usage p, .usage li, .usage td { color: var(--muted); }
+  .usage-title { font-size: clamp(1.35rem, 1rem + 1vw, 1.9rem); }
+  .usage-plain { max-width: 68ch; padding-block: 14px; padding-inline: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .eyebrow { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin-block-end: 4px; }
+  .usage .plain-text { font-size: 1.0625rem; line-height: 1.6; color: var(--text); }
+  .usage-part { display: flex; flex-direction: column; gap: 18px; }
+  .part-head { display: flex; flex-direction: column; gap: 4px; max-width: 68ch; }
+  .part-head h2 { font-size: 1.2rem; line-height: 1.3; }
+  .usage-block { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .usage-block > p, .usage-list { max-width: 72ch; }
+  .usage h3 { font-size: 1rem; color: var(--text); }
+  .never-head { margin-block-start: 8px; }
+  .usage :global(code) { color: var(--text); white-space: normal; }
+  .usage :global(strong) { color: var(--text); }
+  .usage-list { margin: 0; padding-inline-start: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+  .usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px clamp(24px, 3vw, 56px); }
+  .usage-grid .usage-block { padding-block-start: 12px; border-block-start: 1px solid var(--line); }
+
+  .field-table { inline-size: 100%; border-collapse: collapse; font-size: 0.9375rem; margin-block: 8px 4px; }
+  .field-table caption { text-align: start; font-weight: 600; color: var(--text); padding-block-end: 6px; }
+  .field-table thead th {
+    text-align: start; font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text);
+    padding-block: 6px; padding-inline: 0 16px; border-block-end: 1px solid var(--line-ctl);
+  }
+  .field-table tbody th, .field-table td {
+    text-align: start; vertical-align: top; font-weight: 400; padding-block: 7px; padding-inline: 0 16px; border-block-end: 1px solid var(--line);
+  }
+  .field-table tbody th { inline-size: 32%; }
+  .field-table tbody td:nth-child(2) { inline-size: 20%; }
+  .field-table .cell { display: block; }
+  @media (max-width: 640px) {
+    .field-table, .field-table tbody, .field-table tr, .field-table tbody th, .field-table td { display: block; inline-size: auto !important; }
+    .field-table caption { display: block; }
+    .field-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .field-table tr { padding-block: 10px; border-block-end: 1px solid var(--line); }
+    .field-table tbody th, .field-table td {
+      border: 0; padding: 2px 0; display: grid; grid-template-columns: 5.5em minmax(0, 1fr); column-gap: 10px;
+    }
+    .field-table tbody th::before, .field-table td::before {
+      content: attr(data-label); font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); padding-block-start: 2px;
+    }
+  }
+
+  .choice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; max-width: 72ch; }
+  .choice-list li { border-inline-start: 2px solid var(--line-ctl); padding-inline-start: 14px; }
+  .choice-title { display: block; color: var(--text); margin-block-end: 4px; }
+</style>
