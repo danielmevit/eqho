@@ -14,9 +14,8 @@
   }
   :global(.wf-on) > .wf { opacity: 1; }
   :global(.wf-fallback) {
-    background-image: radial-gradient(60% 55% at 72% 62%, rgba(26, 72, 155, 0.22), transparent 70%);
+    background-image: radial-gradient(60% 55% at 72% 62%, var(--wf-glow, rgba(26, 72, 155, 0.22)), transparent 70%);
   }
-  /* Light theme is not tuned yet: keep the bands plain there. */
-  :global(:root[data-theme="light"]) .wf { display: none; }
-  @media (prefers-color-scheme: light) { :global(:root[data-theme="system"]) .wf { display: none; } }
+  :global(:root[data-theme="light"]) { --wf-glow: rgba(11, 106, 220, 0.10); }
+  @media (prefers-color-scheme: light) { :global(:root[data-theme="system"]) { --wf-glow: rgba(11, 106, 220, 0.10); } }
 </style>

@@ -382,28 +382,28 @@ const faqLd = {
   .live .overlay { opacity: 0; transform: scale(0.92); }
   .live.pill-on .overlay { opacity: 1; transform: none; transition: opacity 0.18s ease-out, transform 0.18s ease-out; }
   .pill { inline-size: 100%; }
-  .pill img { inline-size: 100%; aspect-ratio: 840 / 153; filter: drop-shadow(0 14px 28px rgba(4, 12, 30, 0.6)); }
+  .pill img { inline-size: 100%; aspect-ratio: 840 / 153; filter: var(--pill-shadow); }
   .underbar {
     display: inline-flex; align-items: center; gap: 4px; block-size: 34px; padding-inline: 5px;
-    border-radius: 999px; background: rgba(22, 22, 26, 0.94); border: 1px solid rgba(62, 62, 72, 0.92);
-    box-shadow: 0 12px 30px rgba(4, 10, 24, 0.5); color: #F5F6F8; font-size: 13px; line-height: 1; white-space: nowrap;
+    border-radius: 999px; background: var(--ub-bg); border: 1px solid var(--ub-line);
+    box-shadow: var(--ub-shadow); color: var(--ub-text); font-size: 13px; line-height: 1; white-space: nowrap;
   }
   .ub-btn { inline-size: 24px; block-size: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; }
-  .ub-muted { color: #9898A2; }
-  .ub-pin-on { color: #58A6FF; }
-  .ub-div { inline-size: 1px; block-size: 14px; background: rgba(58, 58, 66, 0.85); }
-  .ub-timer { color: #9898A2; font-variant-numeric: tabular-nums; padding-inline: 5px; min-inline-size: 3.2ch; }
-  .ub-chip { display: inline-flex; align-items: center; gap: 4px; block-size: 24px; padding-inline: 8px; border-radius: 999px; color: #F5F6F8; }
-  .ub-chip.mode { color: #58A6FF; }
-  .ub-chev { color: #9898A2; }
-  .ub-done { inline-size: 30px; block-size: 24px; border-radius: 999px; background: #1A489B; color: #FFF; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+  .ub-muted { color: var(--ub-muted); }
+  .ub-pin-on { color: var(--ub-blue); }
+  .ub-div { inline-size: 1px; block-size: 14px; background: var(--ub-div); }
+  .ub-timer { color: var(--ub-muted); font-variant-numeric: tabular-nums; padding-inline: 5px; min-inline-size: 3.2ch; }
+  .ub-chip { display: inline-flex; align-items: center; gap: 4px; block-size: 24px; padding-inline: 8px; border-radius: 999px; color: var(--ub-text); }
+  .ub-chip.mode { color: var(--ub-blue); }
+  .ub-chev { color: var(--ub-muted); }
+  .ub-done { inline-size: 30px; block-size: 24px; border-radius: 999px; background: var(--ub-done); color: #FFF; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
 
   /* Keycap toast near the stage's lower start corner. */
   .keytoast {
     position: absolute; inset-inline-start: 14px; inset-block-end: calc(clamp(64px, 7vw, 84px) + 56px);
     display: none; align-items: center; gap: 6px; padding-block: 6px; padding-inline: 8px;
     background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-    box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.7); font-size: 0.8125rem; color: var(--muted);
+    box-shadow: var(--pop-shadow); font-size: 0.8125rem; color: var(--muted);
     opacity: 0; transition: opacity 0.15s ease-out;
   }
   .live .keytoast { display: inline-flex; }
@@ -414,7 +414,7 @@ const faqLd = {
   /* Steps */
   .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
   @media (min-width: 820px) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 64px); } }
-  .steps li { border-block-start: 1px solid var(--line-ctl); padding-block-start: 24px; }
+  .steps li { border-block-start: 1px solid var(--line); padding-block-start: 24px; }
   .num {
     display: block; font-size: clamp(3rem, 5vw, 4.5rem); font-weight: 250; line-height: 1;
     letter-spacing: -0.04em; color: var(--accent); margin-block-end: 24px; font-variant-numeric: tabular-nums;

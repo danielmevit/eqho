@@ -22,7 +22,7 @@ const keywords = page === '' ? KEYWORDS : undefined;
 const ogImage = `${SITE}/assets/og-eqho.png`;
 ---
 <!doctype html>
-<html lang={lang} dir={dir(lang)} data-theme="dark">
+<html lang={lang} dir={dir(lang)} data-theme="system">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -30,7 +30,7 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
     <meta name="description" content={description} />
     {keywords && <meta name="keywords" content={keywords} />}
     <meta name="author" content="Daniel Mevit" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
     <link rel="canonical" href={canonical} />
     {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
     <link rel="alternate" hreflang="x-default" href={SITE + pagePath(DEFAULT_LANG, page)} />
@@ -63,7 +63,7 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
       (function () {
         var v = null;
         try { v = localStorage.getItem('eqho-theme'); } catch (e) {}
-        // Dark only for now (light theme comes later): stored choices are ignored.
+        if (v === 'light' || v === 'dark') document.documentElement.setAttribute('data-theme', v);
       })();
     </script>
     <slot name="head" />
@@ -101,6 +101,10 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
     --wm-2: #0062b1;
     --shot-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 30px 80px -20px rgba(0, 0, 0, 0.75), 0 12px 24px -12px rgba(0, 0, 0, 0.6);
     --shot-pool: radial-gradient(closest-side, rgba(26, 72, 155, 0.28), rgba(26, 72, 155, 0.10) 55%, transparent);
+    --pop-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 18px 48px -12px rgba(0, 0, 0, 0.7);
+    --pill-shadow: drop-shadow(0 14px 28px rgba(4, 12, 30, 0.6));
+    --ub-bg: rgba(22, 22, 26, 0.94); --ub-line: rgba(62, 62, 72, 0.92); --ub-text: #F5F6F8; --ub-muted: #9898A2; --ub-blue: #58A6FF; --ub-done: #1A489B; --ub-div: rgba(58, 58, 66, 0.85);
+    --ub-shadow: 0 12px 30px rgba(4, 10, 24, 0.5);
     --pad-x: clamp(16px, 4vw, 64px);
     --pad-y: clamp(48px, 6vw, 96px);
     --ease: 0.12s ease-out;
@@ -109,48 +113,58 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
   }
   :root[data-theme="light"] {
     color-scheme: light;
-    --canvas: #F5F6F8;
-    --surface: #FFFFFF;
+    --canvas: #ECEEF2;
+    --surface: #F4F6F8;
     --panel: #FFFFFF;
-    --raised: #EDEEF1;
-    --btn2: #FFFFFF;
-    --btn2-hover: #E4E6EA;
-    --shot-pool: none;
-    --hover: #E4E6EA;
-    --line: #D4D6DC;
-    --line-ctl: #C6C9D0;
+    --win: #FFFFFF;
+    --raised: #F4F6F8;
+    --hover: #E0E3E9;
+    --line: #D8DBE2;
+    --line-ctl: #E9E8ED;
     --text: #16181D;
-    --muted: #57606A;
-    --accent: #0969DA;
-    --btn: #0969DA;
-    --btn-hover: #0860C7;
+    --muted: #555C68;
+    --accent: #0A5EC4;
+    --btn: #0B6ADC;
+    --btn-hover: #0A5EC4;
     --btn-text: #FFFFFF;
+    --btn2: #FFFFFF;
+    --btn2-hover: #F4F6F8;
     --wm-1: #0062b1;
     --wm-2: #029cff;
-    --shot-shadow: 0 1px 2px rgba(22, 24, 29, 0.06), 0 8px 24px rgba(22, 24, 29, 0.08);
+    --shot-shadow: 0 0 0 1px rgba(16, 24, 40, 0.08), 0 24px 60px -24px rgba(16, 24, 40, 0.28), 0 8px 20px -10px rgba(16, 24, 40, 0.16);
+    --shot-pool: radial-gradient(closest-side, rgba(11, 106, 220, 0.10), transparent);
+    --pop-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06), 0 18px 48px -16px rgba(16, 24, 40, 0.28);
+    --pill-shadow: drop-shadow(0 12px 24px rgba(16, 24, 40, 0.18));
+    --ub-bg: rgba(255, 255, 255, 0.96); --ub-line: #E9E8ED; --ub-text: #16181D; --ub-muted: #5C6370; --ub-blue: #0A5EC4; --ub-done: #0B6ADC; --ub-div: #E2E4EA;
+    --ub-shadow: 0 10px 26px -10px rgba(16, 24, 40, 0.25);
   }
   @media (prefers-color-scheme: light) {
     :root[data-theme="system"] {
       color-scheme: light;
-      --canvas: #F5F6F8;
-      --surface: #FFFFFF;
+      --canvas: #ECEEF2;
+      --surface: #F4F6F8;
       --panel: #FFFFFF;
-    --raised: #EDEEF1;
-    --btn2: #FFFFFF;
-    --btn2-hover: #E4E6EA;
-    --shot-pool: none;
-      --hover: #E4E6EA;
-      --line: #D4D6DC;
-      --line-ctl: #C6C9D0;
+      --win: #FFFFFF;
+      --raised: #F4F6F8;
+      --hover: #E0E3E9;
+      --line: #D8DBE2;
+      --line-ctl: #E9E8ED;
       --text: #16181D;
-      --muted: #57606A;
-      --accent: #0969DA;
-      --btn: #0969DA;
-      --btn-hover: #0860C7;
+      --muted: #555C68;
+      --accent: #0A5EC4;
+      --btn: #0B6ADC;
+      --btn-hover: #0A5EC4;
       --btn-text: #FFFFFF;
+      --btn2: #FFFFFF;
+      --btn2-hover: #F4F6F8;
       --wm-1: #0062b1;
       --wm-2: #029cff;
-      --shot-shadow: 0 1px 2px rgba(22, 24, 29, 0.06), 0 8px 24px rgba(22, 24, 29, 0.08);
+      --shot-shadow: 0 0 0 1px rgba(16, 24, 40, 0.08), 0 24px 60px -24px rgba(16, 24, 40, 0.28), 0 8px 20px -10px rgba(16, 24, 40, 0.16);
+      --shot-pool: radial-gradient(closest-side, rgba(11, 106, 220, 0.10), transparent);
+      --pop-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06), 0 18px 48px -16px rgba(16, 24, 40, 0.28);
+      --pill-shadow: drop-shadow(0 12px 24px rgba(16, 24, 40, 0.18));
+      --ub-bg: rgba(255, 255, 255, 0.96); --ub-line: #E9E8ED; --ub-text: #16181D; --ub-muted: #5C6370; --ub-blue: #0A5EC4; --ub-done: #0B6ADC; --ub-div: #E2E4EA;
+      --ub-shadow: 0 10px 26px -10px rgba(16, 24, 40, 0.25);
     }
   }
 

@@ -25,7 +25,7 @@ export function speech(t: number): { loud: number; tone: number } {
 const CALM_CYCLE = 9, CALM_TALK = 2.6;
 const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FS = `precision mediump float;
-uniform vec2 uRes;uniform vec3 uBase;uniform float uT,uLoud,uTone,uPhase,uMode,uLineY,uFocusX,uGain;uniform vec2 uC;
+uniform vec2 uRes;uniform vec3 uBase;uniform float uT,uLoud,uTone,uPhase,uMode,uLineY,uFocusX,uGain,uLight;uniform vec2 uC;
 const float PI=3.14159265;
 float gs(float x,float s){return exp(-x*x/(2.0*s*s));}
 float mw(float xn,float k,float p){return (sin(xn*PI*1.10*k+p)+0.45*sin(xn*PI*1.85*k-1.3*p+0.8)+0.20*sin(xn*PI*2.70*k+0.7*p+2.1))/1.65;}
@@ -58,12 +58,17 @@ void main(){
   }
   col*=uGain;
   col=1.0-exp(-col*1.25);
-  gl_FragColor=vec4(uBase+col,1.0);
+  if(uLight>0.5){
+    // Light: the same field as calm blue ink darker than the band (pill light-mode paint factors).
+    float s=clamp(col.b*1.9,0.0,1.0);float h=clamp(col.r/max(col.b,1e-4)*2.2,0.0,1.0);
+    vec3 ink=mix(vec3(0.10,0.42,0.85),vec3(0.15,0.62,0.92),h);
+    gl_FragColor=vec4(mix(uBase,ink,s*0.62),1.0);
+  } else gl_FragColor=vec4(uBase+col,1.0);
 }`;
 
 interface Field {
   canvas: HTMLCanvasElement; host: HTMLElement; gl: WebGLRenderingContext; u: Record<string, WebGLUniformLocation | null>;
-  calm: boolean; rings: boolean; visible: boolean; f: VoiceFollower; base: [number, number, number];
+  calm: boolean; rings: boolean; visible: boolean; f: VoiceFollower; base: [number, number, number]; light: boolean;
 }
 
 function hexToRgb(c: string): [number, number, number] {
@@ -95,15 +100,17 @@ function init() {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const u: Field['u'] = {};
-    for (const n of ['uRes', 'uBase', 'uT', 'uLoud', 'uTone', 'uPhase', 'uMode', 'uLineY', 'uFocusX', 'uGain', 'uC']) u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['uRes', 'uBase', 'uT', 'uLoud', 'uTone', 'uPhase', 'uMode', 'uLineY', 'uFocusX', 'uGain', 'uC', 'uLight']) u[n] = gl.getUniformLocation(prog, n);
     host.classList.add('wf-on');
-    fields.push({ canvas, host, gl, u, calm: host.dataset.wf !== 'active', rings: host.dataset.wf === 'rings', visible: true, f: new VoiceFollower(), base: [0, 0, 0] });
+    fields.push({ canvas, host, gl, u, calm: host.dataset.wf !== 'active', rings: host.dataset.wf === 'rings', visible: true, f: new VoiceFollower(), base: [0, 0, 0], light: false });
   }
   if (!fields.length) return;
 
-  const readBase = () => { for (const fd of fields) fd.base = hexToRgb(getComputedStyle(fd.host).backgroundColor); };
+  const readBase = () => { for (const fd of fields) { fd.base = hexToRgb(getComputedStyle(fd.host).backgroundColor); fd.light = 0.2126 * fd.base[0] + 0.7152 * fd.base[1] + 0.0722 * fd.base[2] > 0.5; } };
   readBase();
-  document.addEventListener('eqho-theme', () => { readBase(); if (reduced.matches) frame(performance.now(), true); });
+  const retheme = () => { readBase(); if (reduced.matches) frame(performance.now(), true); else for (const fd of fields) draw(fd, performance.now()); };
+  document.addEventListener('eqho-theme', retheme);
+  matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', retheme);
 
   let changed = false;
   const resize = () => {
@@ -157,7 +164,7 @@ function init() {
     gl.uniform1f(u.uMode, fd.rings ? 1 : 0);
     gl.uniform1f(u.uLineY, g.lineY); gl.uniform1f(u.uFocusX, g.focusX);
     gl.uniform1f(u.uGain, fd.rings ? 0.22 : fd.calm ? 0.28 : 0.38);
-    gl.uniform2f(u.uC, g.c[0], g.c[1]);
+    gl.uniform2f(u.uC, g.c[0], g.c[1]); gl.uniform1f(u.uLight, fd.light ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const feed = (fd: Field, dt: number, now: number) => {
