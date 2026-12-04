@@ -31,11 +31,11 @@ def _version_info(original_filename):
         ffi=FixedFileInfo(filevers=VERSION_TUPLE, prodvers=VERSION_TUPLE),
         kids=[
             StringFileInfo([StringTable("040904B0", [
-                StringStruct("CompanyName", "Daniel Mevit"),
+                StringStruct("CompanyName", "damt.xyz"),
                 StringStruct("FileDescription", "Eqho \u2014 offline voice to text"),
                 StringStruct("FileVersion", _vstr),
                 StringStruct("InternalName", "Eqho"),
-                StringStruct("LegalCopyright", "\u00a9 2026 Daniel Mevit (Apache-2.0)"),
+                StringStruct("LegalCopyright", "\u00a9 2026 damt.xyz (Apache-2.0)"),
                 StringStruct("OriginalFilename", original_filename),
                 StringStruct("ProductName", "Eqho"),
                 StringStruct("ProductVersion", _vstr),

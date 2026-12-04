@@ -5,7 +5,7 @@ There is no 32-bit build: local speech models need a 64-bit system.
 
 ## Microsoft Store (Windows)
 
-Get Eqho from the [Microsoft Store](https://apps.microsoft.com/search/publisher?name=Mevit&hl=en-US). The Store version
+Get Eqho from the [Microsoft Store](https://apps.microsoft.com/search/publisher?name=damt.xyz&hl=en-US). The Store version
 is signed and updates itself, and buying it supports development. It is a one-time purchase after a 15-day free
 trial, with no subscription and no word limits. It uses the same local dictation engine as the free build.
 

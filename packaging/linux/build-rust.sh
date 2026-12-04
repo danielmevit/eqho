@@ -229,7 +229,7 @@ Section: utils
 Priority: optional
 Architecture: ${DEB_ARCH}
 Installed-Size: ${INSTALLED_KB}
-Maintainer: Daniel Mitev <support@damt.xyz>
+Maintainer: damt.xyz <support@damt.xyz>
 Homepage: https://eqho.damt.xyz/
 Depends: libc6, libstdc++6, curl, libfontconfig1, libfreetype6, libpulse0, libxkbcommon0, libxkbcommon-x11-0
 Recommends: libvulkan1, libdbus-1-3, libcairo2, libpangocairo-1.0-0, xclip, wl-clipboard, wtype

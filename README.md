@@ -9,7 +9,7 @@
 <p align="center">Free, offline voice-to-text dictation for Windows, Linux and macOS.</p>
 
 <p align="center">
-  <a href="https://apps.microsoft.com/search/publisher?name=Mevit&hl=en-US"><strong>Microsoft Store</strong></a> ·
+  <a href="https://apps.microsoft.com/search/publisher?name=damt.xyz&hl=en-US"><strong>Microsoft Store</strong></a> ·
   <a href="https://github.com/damt-xyz/eqho/releases/latest">Download</a> ·
   <a href="https://eqho.damt.xyz/">Website</a> ·
   <a href="docs/README.md">Docs</a> ·
@@ -50,7 +50,7 @@ no account, no cloud service and no word limit.
 
 ## Install
 
-- **[Microsoft Store](https://apps.microsoft.com/search/publisher?name=Mevit&hl=en-US) (Windows 10 and 11):** signed,
+- **[Microsoft Store](https://apps.microsoft.com/search/publisher?name=damt.xyz&hl=en-US) (Windows 10 and 11):** signed,
   updates itself, and supports development. It is a one-time purchase after a 15-day free trial, with no subscription.
 - **[GitHub release](https://github.com/damt-xyz/eqho/releases/latest):** free and open source under Apache-2.0.
 
@@ -88,13 +88,15 @@ opt in, to send anonymous usage stats (never audio or text). [Privacy](docs/user
 
 ## Development & AI disclosure
 
-Eqho is designed, directed, tested on real hardware, and maintained by **Daniel Mitev ([damt.xyz](https://damt.xyz))** with extensive use of generative AI tools from start to finish — including application code, tests, documentation, packaging and CI automation, the website, store listing and marketing materials, and ongoing maintenance. Throughout, a real person steers the work and decides what is released.
+Eqho is designed, directed, tested on real hardware, and maintained by [damt.xyz](https://damt.xyz) with extensive use of generative AI tools from start to finish — including application code, tests, documentation, packaging and CI automation, the website, store listing and marketing materials, and ongoing maintenance. Throughout, a real person steers the work and decides what is released.
 
 This applies only to how Eqho is built and marketed. At **runtime**, Eqho does not connect to any cloud AI or generative LLM: speech recognition runs strictly locally via `whisper.cpp` on your own GPU or CPU, and text cleanup is 100% deterministic.
 
 ## License
 
-[Apache License, Version 2.0](LICENSE) (see [NOTICE](NOTICE)). Third-party components shipped with the compiled
+Licensed under the [Apache License, Version 2.0](LICENSE); see [NOTICE](NOTICE). Third-party components shipped with the compiled
 binaries, including whisper.cpp, Slint and Phosphor Icons, keep their own licenses; see
 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Provided "as is", without warranty of any kind.
-© [Daniel Mevit](https://github.com/danielmevit). Made by [damt.xyz](https://damt.xyz).
+
+Copyright © 2026 [damt.xyz](https://damt.xyz) and contributors. The license covers the code. It doesn't cover the Eqho and damt.xyz
+names and logos (Apache-2.0, section 6), so forks should use their own.

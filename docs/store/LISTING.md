@@ -86,7 +86,7 @@ voice to text · offline dictation · speech to text · voice typing · local wh
 ---
 
 ## Copyright and Trademark Info (Optional)
-© 2026 Daniel Mevit · damt.xyz
+© 2026 damt.xyz
 
 ---
 

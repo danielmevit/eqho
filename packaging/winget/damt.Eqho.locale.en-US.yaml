@@ -10,7 +10,7 @@ PackageName: Eqho
 PackageUrl: https://eqho.damt.xyz/
 License: Apache-2.0
 LicenseUrl: https://github.com/damt-xyz/eqho/blob/main/LICENSE
-Copyright: (c) Daniel Mevit
+Copyright: (c) damt.xyz
 ShortDescription: Free, offline voice-to-text dictation. Press a hotkey, speak, and your words appear in any app — 100% local, powered by Whisper.
 Description: |-
   Eqho is an always-on dictation app that lives in your system tray. Press a

@@ -22,7 +22,7 @@ In **Partner Center → your product → Product management → Product identity
 | Environment variable | Partner Center source | Where stamped |
 |---|---|---|
 | `EQHO_STORE_ID` | Store ID (e.g. `9XXXXXXXXXXX`) — **must NOT be placeholder `9NBLGGH4XXXX`** | Compiled into `Eqho.exe` (`eqho-app/src/license.rs` via `option_env!("EQHO_STORE_ID")`) |
-| `EQHO_STORE_IDENTITY_NAME` | Package/Identity/Name (e.g. `12345DanielMevit.Eqho`) | `<Identity Name="...">` (`__IDENTITY_NAME__`) |
+| `EQHO_STORE_IDENTITY_NAME` | Package/Identity/Name (e.g. `12345Publisher.Eqho`) | `<Identity Name="...">` (`__IDENTITY_NAME__`) |
 | `EQHO_STORE_PUBLISHER` | Package/Identity/Publisher (e.g. `CN=A1B2C3D4-...`) | `<Identity Publisher="...">` (`__PUBLISHER__`) |
 | `EQHO_STORE_PUBLISHER_DISPLAY` | Package/Properties/PublisherDisplayName (e.g. `damt.xyz`) | `<PublisherDisplayName>` (`__PUBLISHER_DISPLAY_NAME__`) |
 | `EQHO_STORE_DISPLAY_NAME` | Reserved Store product name (defaults to `Eqho` if unset) | `<Properties><DisplayName>` (`__DISPLAY_NAME__`) |

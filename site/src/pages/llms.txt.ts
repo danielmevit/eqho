@@ -12,7 +12,7 @@ const body = `# Eqho
 - Source code: ${REPO_URL} (Apache-2.0)
 - Linux and macOS builds: ${RELEASES_URL}
 - Support: support@damt.xyz
-- Author: Daniel Mevit (https://damt.xyz)
+- Author: damt.xyz (https://damt.xyz)
 - Development: built by damt.xyz with extensive use of generative AI tools (code, tests, documentation,
   packaging and CI, website, store listing and marketing materials, maintenance), steered by a real person
   who decides what is released. At runtime Eqho calls no cloud AI:

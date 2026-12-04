@@ -83,13 +83,13 @@ class AboutTab(TabBase):
             width=120,
         ).pack(side="left")
         author_link = ctk.CTkLabel(
-            row, text="Daniel Mevit",
+            row, text="damt.xyz",
             font=font("sm"),
             text_color=self._colors.accent, anchor="w",
             cursor="hand2",
         )
         author_link.pack(side="left")
-        author_link.bind("<Button-1>", lambda e: self._open_url("https://github.com/danielmevit"))
+        author_link.bind("<Button-1>", lambda e: self._open_url("https://damt.xyz"))
 
         # Website row (damt.xyz — the public-facing brand)
         row = ctk.CTkFrame(inner, fg_color="transparent")

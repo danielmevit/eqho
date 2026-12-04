@@ -30,7 +30,7 @@ fn main() {
         product_name: "Eqho".to_owned(),
         file_version: version.clone(),
         product_version: version,
-        legal_copyright: "Copyright (C) 2026 Daniel Mitev (Daniel Mevit)".to_owned(),
+        legal_copyright: "Copyright (C) 2026 damt.xyz and contributors".to_owned(),
     };
 
     let target = std::env::var("TARGET").unwrap_or_default();

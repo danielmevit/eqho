@@ -168,7 +168,7 @@ fn version_info() -> VersionInfo {
         product_name: "Ocy".to_owned(),
         file_version: "0.2.0-dev".to_owned(),
         product_version: "0.2.0-dev".to_owned(),
-        legal_copyright: "Copyright (C) 2026 Daniel Mitev (Daniel Mevit)".to_owned(),
+        legal_copyright: "Copyright (C) 2026 damt.xyz and contributors".to_owned(),
     }
 }
 
@@ -273,7 +273,7 @@ fn manifest_icon_and_version_round_trip() {
         "FileVersion",
         "0.2.0-dev",
         "LegalCopyright",
-        "Copyright (C) 2026 Daniel Mitev (Daniel Mevit)",
+        "Copyright (C) 2026 damt.xyz and contributors",
         "ProductName",
         "Ocy",
         "ProductVersion",

@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 # Grey example text shown in the EMPTY Custom Vocabulary box. Display-only:
 # it is never saved into settings.initial_prompt (the flag below guards the
 # save path), so it never reaches the model either.
-VOCAB_HINT = ("For example: Grok, Eqho, Daniel Mevit — one per line "
+VOCAB_HINT = ("For example: Grok, Eqho, Kubernetes — one per line "
               "or separated by commas")
 
 
