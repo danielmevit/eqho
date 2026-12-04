@@ -4,31 +4,29 @@ Thanks for your interest! Eqho is a small, focused project — contributions tha
 
 ## Ground rules
 
-- **Everything stays local.** No telemetry, no cloud calls, no accounts. PRs adding network dependencies (beyond the one-time model download) won't be accepted.
+- **Speech stays local.** Recognition runs on the user's own computer. Eqho goes online only to download a voice model the user picks and, if they opt in, to send anonymous usage stats (never audio or text). PRs that add other network calls won't be accepted.
 - **License:** Apache-2.0. By contributing you agree your changes are licensed under the Apache License, Version 2.0. Keep copyright and attribution notices intact.
 - **One feature or fix per PR**, with a clear description of the user-visible behavior.
 
 ## Dev setup
 
+Eqho is a Rust workspace in `rust/`. [Build from source](docs/development/build-from-source.md) has the steps for Windows, Linux and macOS. Run the tests with:
+
 ```bash
-git clone https://github.com/damt-xyz/eqho.git
-cd eqho
-python -m venv venv && venv\Scripts\activate   # Windows (see README for Linux/macOS deps)
-pip install -r requirements.txt
-python run.py
+cargo test --manifest-path rust/Cargo.toml --workspace
 ```
 
 ## Before you open a PR
 
-1. **Run the smoke gate — it must pass:** `python run.py --smoke` (headless JSON self-check: settings, audio, model load, transcription, text processing, history).
-2. **Read the two files that will save you pain:** `docs/ai/GOTCHAS.md` (real traps — threading, tkinter, CUDA, packaging) and `docs/ai/DECISIONS.md` (choices we won't relitigate). UI work: also `docs/ai/DESIGN_SYSTEM.md` — all colors/fonts/spacing come from `src/theme.py`, no inline hex or font tuples.
-3. **Match the architecture:** OS-specific code goes ONLY in `src/oskit/`; tk Variables are created via the `TabBase._string_var/_bool_var` helpers (never bare — see GOTCHAS on the default-root deadlock); the version lives in `src/version.py` only.
+1. **Tests pass,** and for app changes the headless smoke gate passes too: build `eqho-app` in release mode and run `Eqho.exe --smoke` ([docs/ai/START_HERE.md](docs/ai/START_HERE.md) has the exact commands).
+2. **Read the two files that will save you pain:** [docs/ai/GOTCHAS.md](docs/ai/GOTCHAS.md) (real traps) and [docs/ai/DECISIONS.md](docs/ai/DECISIONS.md) (choices we won't relitigate). UI work: also [docs/ai/DESIGN_SYSTEM.md](docs/ai/DESIGN_SYSTEM.md).
+3. **The version lives in one place:** `[workspace.package] version` in `rust/Cargo.toml`.
 4. **Commit style:** conventional commits (`type(scope): description`), and add a `CHANGELOG.md` entry for anything user-visible.
 
 ## Reporting bugs
 
-Open an issue with: your OS + GPU, the model in use, steps to reproduce, and the tail of `%APPDATA%\Eqho\eqho.log` (on UI freezes it contains a `=== THREAD DUMP` that usually pinpoints the cause).
+Open an issue with: your OS + GPU, the voice model in use, steps to reproduce, and the end of `eqho.log` (it sits next to `settings.json`; [Install and uninstall](docs/user/install.md) lists the folder for each system).
 
 ## Good first areas
 
-Check `ROADMAP.md` → Stretch Goals / Backlog: silero-VAD, streaming partials, per-app paste rules, Wayland support, overlay customization, translations of the README.
+Check [ROADMAP.md](ROADMAP.md) for open ideas and the backlog.
